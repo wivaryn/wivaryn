@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Optional Avalonia NativeControlHost adapter for WPFDevelopers.WebBrowser.Core.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WPFDevelopers.WebBrowser.Core\WPFDevelopers.WebBrowser.Core.csproj" />
+    <PackageReference Include="Avalonia" Version="11.3.8" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

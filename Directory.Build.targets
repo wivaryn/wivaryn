@@ -1,0 +1,26 @@
+<Project>
+  <PropertyGroup>
+    <BrowserNativeRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</BrowserNativeRid>
+    <BrowserNativeRid Condition="'$(BrowserNativeRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</BrowserNativeRid>
+    <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('win-'))">wpfdevelopers_webbrowser.dll</BrowserNativeLibraryName>
+    <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('osx-'))">libwpfdevelopers_webbrowser.dylib</BrowserNativeLibraryName>
+    <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('linux-'))">libwpfdevelopers_webbrowser.so</BrowserNativeLibraryName>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'WebView2Sdk'">
+    <None Include="$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\*" Link="%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <Target Name="VerifyBrowserNativeAssets" BeforeTargets="ComputeFilesToPublish"
+          Condition="'$(MSBuildProjectName)' == 'Standalone' Or '$(MSBuildProjectName)' == 'AvaloniaDemo' Or '$(MSBuildProjectName)' == 'TrayDemo' Or '$(MSBuildProjectName)' == 'wd-code'">
+    <Error Condition="'$(BrowserNativeLibraryName)' == '' Or !Exists('$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\$(BrowserNativeLibraryName)')"
+           Text="Missing native bridge for $(BrowserNativeRid). Run scripts/build-native for the target platform before publishing." />
+  </Target>
+  <Target Name="VerifyBrowserPackageAssets" BeforeTargets="GenerateNuspec"
+          Condition="'$(MSBuildProjectName)' == 'WPFDevelopers.WebBrowser.Core'">
+    <ItemGroup>
+      <_BrowserNativeAssets Include="$(MSBuildThisFileDirectory)artifacts\native\**\*" />
+    </ItemGroup>
+    <Error Condition="'@(_BrowserNativeAssets)' == ''"
+           Text="No native bridges found. Build native assets before packing Core." />
+  </Target>
+</Project>

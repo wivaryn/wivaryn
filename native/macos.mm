@@ -1,0 +1,166 @@
+#include "common.h"
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+#include <memory>
+
+struct Browser;
+@interface WBDelegate : NSObject <WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate>
+@property(nonatomic, assign) Browser* owner;
+@end
+
+struct Browser {
+    NSWindow* window = nil;
+    WKWebView* view = nil;
+    WBDelegate* delegate = nil;
+    wb_callback callback;
+    void* context;
+    bool alive = true;
+    bool open = true;
+    void emit(int kind, const char* text = "") const {
+        if (alive) callback(context, kind, text);
+    }
+};
+
+@implementation WBDelegate
+- (void)userContentController:(WKUserContentController*)controller didReceiveScriptMessage:(WKScriptMessage*)message {
+    if (!self.owner) return;
+    if ([message.body isKindOfClass:[NSString class]])
+        self.owner->emit(2, [(NSString*)message.body UTF8String]);
+    else self.owner->emit(3, "JavaScript messages must be strings.");
+}
+- (void)webView:(WKWebView*)webView didFinishNavigation:(WKNavigation*)navigation {
+    if (self.owner) self.owner->emit(1, webView.URL.absoluteString.UTF8String ?: "about:blank");
+}
+- (void)webView:(WKWebView*)webView didFailNavigation:(WKNavigation*)navigation withError:(NSError*)error {
+    if (self.owner) self.owner->emit(3, error.localizedDescription.UTF8String);
+}
+- (void)webView:(WKWebView*)webView didFailProvisionalNavigation:(WKNavigation*)navigation withError:(NSError*)error {
+    if (self.owner) self.owner->emit(3, error.localizedDescription.UTF8String);
+}
+- (void)webViewWebContentProcessDidTerminate:(WKWebView*)webView {
+    if (self.owner) self.owner->emit(3, "The WKWebView content process terminated.");
+}
+- (void)windowWillClose:(NSNotification*)notification {
+    if (self.owner) {
+        self.owner->open = false;
+        self.owner->emit(4);
+    }
+}
+@end
+
+namespace {
+using Owner = std::shared_ptr<Browser>;
+Browser& browser(void* value) { return **static_cast<Owner*>(value); }
+}
+
+WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, int height,
+    int developer_tools, const char*, wb_callback callback, void* context) {
+    @autoreleasepool {
+        if (![NSThread isMainThread]) { fail("AppKit WebViews must be created on the process main thread."); return nullptr; }
+        if (developer_tools) {
+            if (@available(macOS 13.3, *)) { }
+            else { fail("Developer tools require macOS 13.3 or later."); return nullptr; }
+        }
+        [NSApplication sharedApplication];
+        auto state = std::make_shared<Browser>();
+        state->callback = callback;
+        state->context = context;
+        state->delegate = [WBDelegate new];
+        state->delegate.owner = state.get();
+        WKWebViewConfiguration* configuration = [WKWebViewConfiguration new];
+        [configuration.userContentController addScriptMessageHandler:state->delegate name:@"external"];
+        NSString* bridge = @"window.external = window.external || {};"
+            @"window.external.sendMessage = message => window.webkit.messageHandlers.external.postMessage(JSON.stringify(String(message)));";
+        [configuration.userContentController addUserScript:[[WKUserScript alloc]
+            initWithSource:bridge injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
+        state->view = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, width, height) configuration:configuration];
+        state->view.navigationDelegate = state->delegate;
+        state->view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        if (@available(macOS 13.3, *)) state->view.inspectable = developer_tools != 0;
+        if (parent) {
+            NSView* host = (__bridge NSView*)parent;
+            state->view.frame = host.bounds;
+            [host addSubview:state->view];
+        } else {
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+            state->window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
+                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                    NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
+                backing:NSBackingStoreBuffered defer:NO];
+            state->window.releasedWhenClosed = NO;
+            state->window.title = [NSString stringWithUTF8String:title];
+            state->window.delegate = state->delegate;
+            state->window.contentView = state->view;
+            [state->window center];
+            [state->window makeKeyAndOrderFront:nil];
+            [NSApp finishLaunching];
+            [NSApp activateIgnoringOtherApps:YES];
+        }
+        return new Owner(std::move(state));
+    }
+}
+
+WB_EXPORT void* WB_CALL wb_handle(void* value) { return (__bridge void*)browser(value).view; }
+WB_EXPORT int WB_CALL wb_is_open(void* value) { return browser(value).open; }
+
+WB_EXPORT int WB_CALL wb_navigate(void* value, const char* content, int is_html) {
+    @autoreleasepool {
+        auto& state = browser(value);
+        if (!state.open) return fail("The browser is closed.");
+        NSString* text = [NSString stringWithUTF8String:content];
+        if (is_html) [state.view loadHTMLString:text baseURL:nil];
+        else {
+            NSURL* url = [NSURL URLWithString:text];
+            if (!url) return fail("The navigation URL is invalid.");
+            if (url.fileURL)
+                [state.view loadFileURL:url allowingReadAccessToURL:[url URLByDeletingLastPathComponent]];
+            else [state.view loadRequest:[NSURLRequest requestWithURL:url]];
+        }
+        return 1;
+    }
+}
+
+WB_EXPORT int WB_CALL wb_execute(void* value, const char* script) {
+    @autoreleasepool {
+        auto owner = *static_cast<Owner*>(value);
+        if (!owner->open) return fail("The browser is closed.");
+        [owner->view evaluateJavaScript:[NSString stringWithUTF8String:script]
+            completionHandler:^(id, NSError* error) {
+                if (error) owner->emit(3, error.localizedDescription.UTF8String);
+            }];
+        return 1;
+    }
+}
+
+WB_EXPORT int WB_CALL wb_poll(void*, int wait) {
+    @autoreleasepool {
+        NSDate* until = wait ? [NSDate dateWithTimeIntervalSinceNow:0.016] : [NSDate distantPast];
+        NSEvent* event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until
+            inMode:NSDefaultRunLoopMode dequeue:YES];
+        if (event) [NSApp sendEvent:event];
+        [NSApp updateWindows];
+        return 1;
+    }
+}
+
+WB_EXPORT void WB_CALL wb_close(void* value) {
+    auto& state = browser(value);
+    if (!state.open) return;
+    if (state.window) [state.window close];
+    else {
+        [state.view removeFromSuperview];
+        state.open = false;
+        state.emit(4);
+    }
+}
+
+WB_EXPORT void WB_CALL wb_destroy(void* value) {
+    auto& state = browser(value);
+    state.alive = false;
+    state.delegate.owner = nullptr;
+    state.view.navigationDelegate = nil;
+    [state.view.configuration.userContentController removeScriptMessageHandlerForName:@"external"];
+    [state.view stopLoading];
+    wb_close(value);
+    delete static_cast<Owner*>(value);
+}
