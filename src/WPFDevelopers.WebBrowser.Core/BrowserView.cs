@@ -7,12 +7,15 @@ using System.Text.Json;
 namespace WPFDevelopers.WebBrowser;
 
 /// <summary>A thread-affine system WebView, either standalone or embedded in a native parent.</summary>
-public sealed unsafe class BrowserView : IDisposable
+public sealed unsafe partial class BrowserView : IDisposable
 {
     private sealed class CallbackState
     {
-        internal readonly ConcurrentQueue<(int Kind, string Text)> Events = new();
+        internal readonly ConcurrentQueue<(int Kind, string Text, long Epoch)> Events = new();
+        internal readonly UiWorkQueue Work = new();
         internal Exception? Fault;
+        internal long Epoch;
+        internal bool Closed;
     }
 
     private readonly int _threadId = Environment.CurrentManagedThreadId;
@@ -21,11 +24,23 @@ public sealed unsafe class BrowserView : IDisposable
     private GCHandle _context;
     private nint _native;
     private bool _processing;
+    private bool _navigationRequested;
+    private ApplicationProtocol? _application;
+    public Uri? ApplicationUri { get; private set; }
+    internal bool IsEmbedded => _embedded;
 
     public event EventHandler<string>? NavigationCompleted;
     public event EventHandler<string>? MessageReceived;
     public event EventHandler<string>? Error;
     public event EventHandler? Closed;
+    public event EventHandler<string>? PolicyDenied;
+    public event EventHandler<string>? ProcessFailed;
+    public event EventHandler<Exception>? ApplicationCommandFailed;
+
+    public bool SupportsLocalApplications
+    {
+        get { VerifyAccess(); return (NativeMethods.Features() & 1) != 0; }
+    }
 
     public BrowserView(BrowserOptions? options = null) : this(0, options, false) { }
 
@@ -40,28 +55,65 @@ public sealed unsafe class BrowserView : IDisposable
     {
         options ??= new BrowserOptions();
         options.Validate();
+        if (options.UseCustomTitleBar && embedded)
+            throw new ArgumentException("A custom title bar requires a standalone window.", nameof(options));
+        if (options.UseCustomTitleBar && !OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Custom title bars currently require Windows.");
+        if (options.CenterOnCursorScreen && embedded)
+            throw new ArgumentException("Startup centering requires a standalone window.", nameof(options));
+        if (options.CenterOnCursorScreen && !OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Startup centering currently requires Windows.");
+        if (options.LinuxApplicationId is not null && (embedded || !OperatingSystem.IsLinux()))
+            throw new PlatformNotSupportedException("A Linux application ID requires a standalone Linux window.");
         if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
             throw new PlatformNotSupportedException("Only Windows, macOS and Linux are supported.");
         if (OperatingSystem.IsWindows() && Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
             throw new InvalidOperationException("Create the WebView on an STA thread. Use [STAThread] on Main.");
 
         _embedded = embedded;
-        if (NativeMethods.AbiVersion() != 2)
+        if (NativeMethods.AbiVersion() != 4)
             throw new InvalidOperationException("Incompatible native bridge. Rebuild the native library.");
+        if (options.CenterOnCursorScreen && (NativeMethods.Features() & 4) == 0)
+            throw new PlatformNotSupportedException("Startup centering requires an updated native bridge. Rebuild the native library.");
+        if (options.LinuxApplicationId is not null && (NativeMethods.Features() & 32) == 0)
+            throw new PlatformNotSupportedException("Linux desktop integration requires an updated native bridge. Rebuild the native library.");
         _context = GCHandle.Alloc(_callbacks);
         try
         {
-            _native = NativeMethods.Create(parent, options.Title, options.Width, options.Height,
-                options.EnableDeveloperTools ? 1 : 0, options.UserDataDirectory,
-                &OnNativeEvent, GCHandle.ToIntPtr(_context));
+            _native = options.LinuxApplicationId is not null
+                ? NativeMethods.CreateLinuxDesktop(options.LinuxApplicationId, options.Title, options.Width, options.Height,
+                    options.EnableDeveloperTools ? 1 : 0, options.EnableDefaultContextMenu ? 1 : 0,
+                    options.UserDataDirectory, &OnNativeEvent, GCHandle.ToIntPtr(_context))
+                : options.CenterOnCursorScreen
+                ? NativeMethods.CreateCentered(parent, options.Title, options.Width, options.Height,
+                    options.EnableDeveloperTools ? 1 : 0, options.EnableDefaultContextMenu ? 1 : 0,
+                    options.UserDataDirectory, &OnNativeEvent, GCHandle.ToIntPtr(_context))
+                : NativeMethods.Create(parent, options.Title, options.Width, options.Height,
+                    options.EnableDeveloperTools ? 1 : 0, options.EnableDefaultContextMenu ? 1 : 0,
+                    options.UserDataDirectory, &OnNativeEvent, GCHandle.ToIntPtr(_context));
             if (_native == 0)
                 throw NativeMethods.Error();
+            if (options.UseCustomTitleBar)
+            {
+                VerifyWindowSupport();
+                Check(NativeMethods.WindowSetChrome(_native, 1));
+            }
+        }
+        catch
+        {
+            if (_native != 0)
+            {
+                NativeMethods.Destroy(_native);
+                _native = 0;
+            }
+            throw;
         }
         finally
         {
             if (_native == 0)
                 _context.Free();
         }
+        BrowserRuntime.Current.Register(this);
     }
 
     public nint NativeHandle
@@ -83,6 +135,7 @@ public sealed unsafe class BrowserView : IDisposable
         if (!Uri.TryCreate(url, UriKind.Absolute, out _))
             throw new ArgumentException("An absolute URL is required.", nameof(url));
         Check(NativeMethods.Navigate(_native, url, 0));
+        _navigationRequested = true;
     }
 
     public void NavigateToHtml(string html)
@@ -92,6 +145,37 @@ public sealed unsafe class BrowserView : IDisposable
         if (html.Contains('\0'))
             throw new ArgumentException("HTML cannot contain embedded null characters.", nameof(html));
         Check(NativeMethods.Navigate(_native, html, 1));
+        _navigationRequested = true;
+    }
+
+    /// <summary>Loads an isolated resource catalog. Call once, immediately after construction, before pumping events.</summary>
+    public void LoadApplication(LocalApplication application)
+    {
+        VerifyAccess();
+        ArgumentNullException.ThrowIfNull(application);
+        if (_navigationRequested || _application is not null)
+            throw new InvalidOperationException("Load the application once, before any navigation.");
+        if (!SupportsLocalApplications)
+            throw new PlatformNotSupportedException("Local application resources and authorized commands currently require Windows.");
+        string origin = $"https://wd-{Guid.NewGuid():N}.localhost/";
+        Check(NativeMethods.AppConfigure(_native, origin, ApplicationScript.Source));
+        foreach (var asset in application.Assets)
+        {
+            fixed (byte* bytes = asset.Bytes)
+                Check(NativeMethods.AppResource(_native, asset.Path, asset.ContentType, bytes, asset.Bytes.Length));
+        }
+        _application = new(application);
+        ApplicationUri = new Uri(origin + application.EntryPath[1..]);
+        Navigate(ApplicationUri.AbsoluteUri);
+    }
+
+    /// <summary>Reloads the registered entry document; does not automatically retry crashed processes.</summary>
+    public void ReloadApplication()
+    {
+        VerifyAccess();
+        if (ApplicationUri is null)
+            throw new InvalidOperationException("No local application has been loaded.");
+        Navigate(ApplicationUri.AbsoluteUri);
     }
 
     /// <summary>Schedules script execution. Call after NavigationCompleted; failures raise Error.</summary>
@@ -112,40 +196,61 @@ public sealed unsafe class BrowserView : IDisposable
             + JsonSerializer.Serialize(message, BridgeJsonContext.Default.String) + "}));");
     }
 
+    /// <summary>Queues a message from any thread. Dispatch failures propagate from the owning UI loop.</summary>
+    public void PostMessage(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        _callbacks.Work.Post(() => SendMessage(message));
+    }
+
+    /// <summary>Queues work on the owning UI thread. Cancellation only cancels work that has not started.</summary>
+    public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return _callbacks.Work.Enqueue(action, cancellationToken);
+    }
+
+    /// <summary>Completes when the UI thread submits the message, not when JavaScript receives it.</summary>
+    public Task SendMessageAsync(string message, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return InvokeAsync(() => SendMessage(message), cancellationToken);
+    }
+
     /// <summary>Runs a standalone window on the creating thread until it closes.</summary>
     public void Run(CancellationToken cancellationToken = default)
     {
         VerifyAccess();
         if (_embedded)
             throw new InvalidOperationException("An embedded WebView uses its host's event loop.");
-        while (_native != 0 && NativeMethods.IsOpen(_native) != 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Check(NativeMethods.Poll(_native, 1));
-            ProcessEvents();
-        }
-        if (_native != 0)
-            ProcessEvents();
+        BrowserRuntime.Current.Run(() => _native != 0 && NativeMethods.IsOpen(_native) != 0,
+            cancellationToken);
     }
 
     /// <summary>Drains notifications on the creating thread. Embedded hosts call this regularly.</summary>
     public void ProcessEvents()
     {
         VerifyAccess();
+        BrowserRuntime.Current.ProcessEvents();
+    }
+
+    internal void DispatchEvents()
+    {
         if (_processing)
             return;
         _processing = true;
         try
         {
-            if (_embedded && OperatingSystem.IsLinux())
-                Check(NativeMethods.Poll(_native, 0));
-            TrayIcon.DispatchPendingEvents();
+            if (_callbacks.Closed)
+                _application?.Dispose();
+            _application?.Synchronize(_callbacks.Epoch);
             if (_callbacks.Fault is { } fault)
             {
                 _callbacks.Fault = null;
                 ExceptionDispatchInfo.Capture(fault).Throw();
             }
-            while (_native != 0 && _callbacks.Events.TryDequeue(out var notification))
+            for (int i = 0; i < UiWorkQueue.DispatchBudget && _native != 0
+                && _callbacks.Events.TryDequeue(out var notification); i++)
             {
                 switch (notification.Kind)
                 {
@@ -161,9 +266,49 @@ public sealed unsafe class BrowserView : IDisposable
                         else
                             throw new InvalidOperationException(notification.Text);
                         break;
-                    case 4: Closed?.Invoke(this, EventArgs.Empty); break;
+                    case 4:
+                        _application?.Dispose();
+                        Closed?.Invoke(this, EventArgs.Empty);
+                        break;
+                    case 5: _application?.Receive(notification.Epoch, notification.Text); break;
+                    case 6: _application?.Synchronize(_callbacks.Epoch); break;
+                    case 7: PolicyDenied?.Invoke(this, notification.Text); break;
+                    case 8:
+                        if (ProcessFailed is { } processFailed)
+                            processFailed(this, notification.Text);
+                        else if (Error is { } processError)
+                            processError(this, notification.Text);
+                        else
+                            throw new InvalidOperationException(notification.Text);
+                        break;
+                    case 9:
+                        if (_native != 0 && NativeMethods.IsOpen(_native) != 0)
+                        {
+                            var closing = new System.ComponentModel.CancelEventArgs();
+                            _closing?.Invoke(this, closing);
+                            if (!closing.Cancel && _native != 0 && NativeMethods.IsOpen(_native) != 0)
+                                Close();
+                        }
+                        break;
+                    case 10:
+                        if (_native != 0 && NativeMethods.IsOpen(_native) != 0)
+                            WindowStateChanged?.Invoke(this, EventArgs.Empty);
+                        break;
                 }
             }
+            if (_native != 0 && !_callbacks.Closed)
+                _application?.Drain(_callbacks.Epoch,
+                    json => Check(NativeMethods.AppReply(_native, (ulong)_callbacks.Epoch, json)),
+                    exception =>
+                    {
+                        if (ApplicationCommandFailed is { } failed)
+                            failed(this, exception);
+                        else if (Error is { } error)
+                            error(this, exception.ToString());
+                        else
+                            throw new InvalidOperationException("An application command failed.", exception);
+                    });
+            _callbacks.Work.Drain();
         }
         finally { _processing = false; }
     }
@@ -171,7 +316,12 @@ public sealed unsafe class BrowserView : IDisposable
     public void Close()
     {
         VerifyAccess();
-        NativeMethods.Close(_native);
+        try { _application?.Dispose(); }
+        finally
+        {
+            _callbacks.Work.Stop(new InvalidOperationException("The browser is closed."));
+            NativeMethods.Close(_native);
+        }
     }
 
     public void Dispose()
@@ -179,9 +329,15 @@ public sealed unsafe class BrowserView : IDisposable
         if (_native == 0)
             return;
         VerifyAccess();
-        NativeMethods.Destroy(_native);
-        _native = 0;
-        _context.Free();
+        try { _application?.Dispose(); }
+        finally
+        {
+            _callbacks.Work.Stop(new ObjectDisposedException(nameof(BrowserView)));
+            NativeMethods.Destroy(_native);
+            _native = 0;
+            BrowserRuntime.Current.Unregister(this);
+            _context.Free();
+        }
     }
 
     private void VerifyAccess()
@@ -203,7 +359,14 @@ public sealed unsafe class BrowserView : IDisposable
         var state = (CallbackState)GCHandle.FromIntPtr(context).Target!;
         try
         {
-            state.Events.Enqueue((kind, Marshal.PtrToStringUTF8(text) ?? string.Empty));
+            if (kind == 4)
+            {
+                state.Closed = true;
+                state.Work.Stop(new InvalidOperationException("The browser is closed."));
+            }
+            if (kind == 6)
+                state.Epoch++;
+            state.Events.Enqueue((kind, Marshal.PtrToStringUTF8(text) ?? string.Empty, state.Epoch));
         }
         catch (Exception exception)
         {

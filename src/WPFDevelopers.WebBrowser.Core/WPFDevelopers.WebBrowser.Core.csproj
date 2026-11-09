@@ -7,6 +7,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="WPFDevelopers.WebBrowser.Tests" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\docs\*.md" Pack="true" PackagePath="docs\" />
     <None Include="..\..\artifacts\native\**\*" Pack="true"
           PackagePath="runtimes\%(RecursiveDir)native\%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>

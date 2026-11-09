@@ -14,6 +14,7 @@ internal static class Program
             using var timeout = new CancellationTokenSource();
             if (smokeTest) timeout.CancelAfter(TimeSpan.FromSeconds(20));
             bool received = false;
+            Task? messageSubmission = null;
             browser.MessageReceived += (_, message) =>
             {
                 if (smokeTest && message == SmokeMessage)
@@ -31,7 +32,8 @@ internal static class Program
             browser.NavigationCompleted += (_, url) =>
             {
                 Console.WriteLine($"Loaded: {url}");
-                if (smokeTest) browser.SendMessage(SmokeMessage);
+                if (smokeTest)
+                    messageSubmission = Task.Run(() => browser.SendMessageAsync(SmokeMessage));
             };
             browser.Error += (_, error) => throw new InvalidOperationException(error);
             browser.NavigateToHtml("""
@@ -51,7 +53,8 @@ internal static class Program
                   </script>
                 </body></html>
                 """);
-            browser.Run(timeout.Token);
+            BrowserApplication.Run(timeout.Token);
+            messageSubmission?.GetAwaiter().GetResult();
             return smokeTest && !received ? 1 : 0;
         }
         catch (Exception exception)

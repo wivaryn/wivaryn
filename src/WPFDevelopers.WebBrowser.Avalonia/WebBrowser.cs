@@ -10,11 +10,18 @@ public sealed class WebBrowser : NativeControlHost
 {
     public static readonly StyledProperty<string?> SourceProperty =
         AvaloniaProperty.Register<WebBrowser, string?>(nameof(Source),
-            validate: value => value is null || Uri.TryCreate(value, UriKind.Absolute, out _));
+            validate: value => value is null || Uri.TryCreate(value, UriKind.Absolute, out _),
+            coerce: (owner, value) =>
+            {
+                if (((WebBrowser)owner)._application is not null && value is not null)
+                    throw new InvalidOperationException("Source cannot be set while local application content is configured.");
+                return value;
+            });
 
     private BrowserView? _view;
     private DispatcherTimer? _timer;
     private string? _html;
+    private LocalApplication? _application;
 
     /// <summary>Set before the native control is created.</summary>
     public BrowserOptions Options { get; set; } = new();
@@ -28,10 +35,29 @@ public sealed class WebBrowser : NativeControlHost
     public event EventHandler<string>? NavigationCompleted;
     public event EventHandler<string>? MessageReceived;
     public event EventHandler<string>? Error;
+    public event EventHandler<string>? PolicyDenied;
+    public event EventHandler<string>? ProcessFailed;
+    public event EventHandler<Exception>? ApplicationCommandFailed;
+
+    /// <summary>Configure before attachment. A local application cannot be replaced with URL/HTML content.</summary>
+    public void LoadApplication(LocalApplication application)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        ArgumentNullException.ThrowIfNull(application);
+        if (_view is not null || _application is not null)
+            throw new InvalidOperationException("Set the local application once, before attachment.");
+        if (Source is not null || _html is not null)
+            throw new InvalidOperationException("Local application content cannot be combined with Source or HTML.");
+        _application = application;
+    }
+
+    public void ReloadApplication() => GetView().ReloadApplication();
 
     public void NavigateToHtml(string html)
     {
         Dispatcher.UIThread.VerifyAccess();
+        if (_application is not null)
+            throw new InvalidOperationException("Local application content cannot be replaced with HTML.");
         ArgumentNullException.ThrowIfNull(html);
         _html = html;
         _view?.NavigateToHtml(html);
@@ -39,6 +65,8 @@ public sealed class WebBrowser : NativeControlHost
 
     public void ExecuteJavaScript(string script) => GetView().ExecuteJavaScript(script);
     public void SendMessage(string message) => GetView().SendMessage(message);
+    public Task SendMessageAsync(string message, CancellationToken cancellationToken = default) =>
+        GetView().SendMessageAsync(message, cancellationToken);
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
@@ -62,7 +90,27 @@ public sealed class WebBrowser : NativeControlHost
                 else
                     throw new InvalidOperationException(error);
             };
-            if (_html is not null) view.NavigateToHtml(_html);
+            view.PolicyDenied += (_, policy) => PolicyDenied?.Invoke(this, policy);
+            view.ProcessFailed += (_, error) =>
+            {
+                if (ProcessFailed is { } handler)
+                    handler(this, error);
+                else if (Error is { } errorHandler)
+                    errorHandler(this, error);
+                else
+                    throw new InvalidOperationException(error);
+            };
+            view.ApplicationCommandFailed += (_, error) =>
+            {
+                if (ApplicationCommandFailed is { } handler)
+                    handler(this, error);
+                else if (Error is { } errorHandler)
+                    errorHandler(this, error.ToString());
+                else
+                    throw new InvalidOperationException("An application command failed.", error);
+            };
+            if (_application is not null) view.LoadApplication(_application);
+            else if (_html is not null) view.NavigateToHtml(_html);
             else view.Navigate(Source ?? "about:blank");
             _view = view;
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
@@ -97,6 +145,8 @@ public sealed class WebBrowser : NativeControlHost
         base.OnPropertyChanged(change);
         if (change.Property == SourceProperty)
         {
+            if (_application is not null)
+                return;
             _html = null;
             _view?.Navigate(Source ?? "about:blank");
         }

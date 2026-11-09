@@ -7,7 +7,7 @@ if(WIN32)
     if(NOT DEFINED WEBVIEW2_SDK_DIR)
         message(FATAL_ERROR "Set WEBVIEW2_SDK_DIR to the restored WebView2 package's build/native directory.")
     endif()
-    add_library(wpfdevelopers_webbrowser SHARED common.cpp windows.cpp tray_windows.cpp)
+    add_library(wpfdevelopers_webbrowser SHARED common.cpp windows.cpp application_windows.cpp tray_windows.cpp)
     target_include_directories(wpfdevelopers_webbrowser PRIVATE "${WEBVIEW2_SDK_DIR}/include")
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64" OR CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64")
         set(WV2_ARCH arm64)
@@ -18,7 +18,7 @@ if(WIN32)
     endif()
     target_link_libraries(wpfdevelopers_webbrowser PRIVATE
         "${WEBVIEW2_SDK_DIR}/${WV2_ARCH}/WebView2LoaderStatic.lib"
-        user32 ole32 oleaut32 shlwapi version shell32)
+        user32 ole32 oleaut32 shlwapi version shell32 gdi32 dwmapi)
     target_compile_definitions(wpfdevelopers_webbrowser PRIVATE UNICODE _UNICODE NOMINMAX)
     set_target_properties(wpfdevelopers_webbrowser PROPERTIES
         MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")

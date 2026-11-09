@@ -1,9 +1,19 @@
 #include "common.h"
+#include "selection_script.h"
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #include <memory>
 
 struct Browser;
+@interface WBWebView : WKWebView
+@property(nonatomic, assign) BOOL defaultContextMenuEnabled;
+@end
+@implementation WBWebView
+- (NSMenu*)menuForEvent:(NSEvent*)event {
+    return self.defaultContextMenuEnabled ? [super menuForEvent:event] : nil;
+}
+@end
+
 @interface WBDelegate : NSObject <WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate>
 @property(nonatomic, assign) Browser* owner;
 @end
@@ -38,7 +48,7 @@ struct Browser {
     if (self.owner) self.owner->emit(3, error.localizedDescription.UTF8String);
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView*)webView {
-    if (self.owner) self.owner->emit(3, "The WKWebView content process terminated.");
+    if (self.owner) self.owner->emit(8, "The WKWebView content process terminated.");
 }
 - (void)windowWillClose:(NSNotification*)notification {
     if (self.owner) {
@@ -54,7 +64,7 @@ Browser& browser(void* value) { return **static_cast<Owner*>(value); }
 }
 
 WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, int height,
-    int developer_tools, const char*, wb_callback callback, void* context) {
+    int developer_tools, int default_context_menu, const char*, wb_callback callback, void* context) {
     @autoreleasepool {
         if (![NSThread isMainThread]) { fail("AppKit WebViews must be created on the process main thread."); return nullptr; }
         if (developer_tools) {
@@ -73,7 +83,11 @@ WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, in
             @"window.external.sendMessage = message => window.webkit.messageHandlers.external.postMessage(JSON.stringify(String(message)));";
         [configuration.userContentController addUserScript:[[WKUserScript alloc]
             initWithSource:bridge injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
-        state->view = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, width, height) configuration:configuration];
+        [configuration.userContentController addUserScript:[[WKUserScript alloc]
+            initWithSource:[NSString stringWithUTF8String:selection_script]
+            injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO]];
+        state->view = [[WBWebView alloc] initWithFrame:NSMakeRect(0, 0, width, height) configuration:configuration];
+        ((WBWebView*)state->view).defaultContextMenuEnabled = default_context_menu != 0;
         state->view.navigationDelegate = state->delegate;
         state->view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         if (@available(macOS 13.3, *)) state->view.inspectable = developer_tools != 0;

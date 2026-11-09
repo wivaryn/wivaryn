@@ -3,9 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
+using System.Text.Json.Serialization;
 using WPFDevelopers.WebBrowser;
 using WPFDevelopers.WebBrowser.Avalonia;
 using BrowserControl = WPFDevelopers.WebBrowser.Avalonia.WebBrowser;
+
+[JsonSerializable(typeof(string))]
+internal partial class DemoJson : JsonSerializerContext;
 
 internal static class Program
 {
@@ -24,7 +28,8 @@ public sealed class App : Application
         {
             var status = new TextBlock { Text = "Loading...", Margin = new Thickness(12) };
             var browser = new BrowserControl();
-            bool smokeTest = desktop.Args?.Contains("--smoke-test") == true;
+            bool localApplication = desktop.Args?.Contains("--local-app-smoke-test") == true;
+            bool smokeTest = localApplication || desktop.Args?.Contains("--smoke-test") == true;
             var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
             timeout.Tick += (_, _) => { timeout.Stop(); desktop.Shutdown(1); };
             desktop.Exit += (_, _) => timeout.Stop();
@@ -32,7 +37,7 @@ public sealed class App : Application
             browser.MessageReceived += (_, message) =>
             {
                 status.Text = message;
-                if (smokeTest && message == "avalonia-ok")
+                if (smokeTest && message == (localApplication ? "avalonia-local-ok" : "avalonia-ok"))
                 {
                     timeout.Stop();
                     desktop.Shutdown();
@@ -43,14 +48,26 @@ public sealed class App : Application
             browser.NavigationCompleted += (_, url) =>
             {
                 status.Text = url;
-                if (smokeTest) browser.SendMessage("avalonia-smoke");
+                if (smokeTest && !localApplication) browser.SendMessage("avalonia-smoke");
             };
             browser.Error += (_, error) =>
             {
                 status.Text = $"WebView error: {error}";
+                Console.Error.WriteLine(status.Text);
                 if (smokeTest) desktop.Shutdown(1);
             };
-            browser.NavigateToHtml("""
+            if (localApplication)
+                browser.LoadApplication(new LocalApplication.Builder()
+                    .AddText("/index.html", "text/html", """<script src="/main.js"></script>""")
+                    .AddText("/main.js", "text/javascript", """
+                        wdHost.request('echo','avalonia-local-ok')
+                          .then(result => window.external.sendMessage(result))
+                          .catch(error => window.external.sendMessage('FAIL: ' + error.message));
+                        """)
+                    .AddCommand("echo", DemoJson.Default.String, DemoJson.Default.String,
+                        (text, _) => Task.FromResult(text))
+                    .Build());
+            else browser.NavigateToHtml("""
                 <!doctype html><html><head><meta charset="utf-8"></head><body>
                 <h1>Avalonia + independent WebView Core</h1>
                 <button onclick="window.external.sendMessage('Hello from the embedded page')">Send</button>
@@ -78,12 +95,16 @@ public sealed class App : Application
             {
                 var tray = new AvaloniaTrayIcon(new TrayOptions { ToolTip = "Avalonia WebView tray" });
                 var open = new TrayMenuItem("Show window");
-                open.Click += (_, _) =>
+                void ShowWindow(object? sender, EventArgs e)
                 {
                     desktop.MainWindow.Show();
-                    desktop.MainWindow.WindowState = WindowState.Normal;
+                    if (desktop.MainWindow.WindowState == WindowState.Minimized)
+                        desktop.MainWindow.WindowState = WindowState.Normal;
                     desktop.MainWindow.Activate();
-                };
+                }
+                open.Click += ShowWindow;
+                if (OperatingSystem.IsWindows())
+                    tray.Icon.DoubleClick += ShowWindow;
                 var quit = new TrayMenuItem("Quit");
                 quit.Click += (_, _) => desktop.Shutdown();
                 tray.Icon.SetMenu([open, TrayMenuItem.Separator(), quit]);

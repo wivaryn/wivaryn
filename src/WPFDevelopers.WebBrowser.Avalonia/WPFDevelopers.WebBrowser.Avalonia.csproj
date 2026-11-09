@@ -7,5 +7,6 @@
     <ProjectReference Include="..\WPFDevelopers.WebBrowser.Core\WPFDevelopers.WebBrowser.Core.csproj" />
     <PackageReference Include="Avalonia" Version="11.3.8" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\docs\*.md" Pack="true" PackagePath="docs\" />
   </ItemGroup>
 </Project>

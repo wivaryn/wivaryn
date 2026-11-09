@@ -8,6 +8,8 @@ internal static class Program
         try
         {
             using var tray = new TrayIcon(new TrayOptions { ToolTip = "Independent NativeAOT tray" });
+            if (OperatingSystem.IsWindows())
+                tray.DoubleClick += (_, _) => Console.WriteLine("Tray icon double-clicked.");
             bool enabled = true;
             bool smokeTest = args.Contains("--smoke-test");
             bool quitSelected = false;

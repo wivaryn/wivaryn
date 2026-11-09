@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using Xunit;
 
 namespace WPFDevelopers.WebBrowser.Tests;
@@ -12,8 +13,160 @@ public sealed class NativeFactAttribute : FactAttribute
     }
 }
 
-public sealed class NativeLifecycleTests
+public sealed partial class NativeLifecycleTests
 {
+    [NativeFact]
+    public void NativeCloseRejectsWorkBeforeManagedNotificationIsDispatched() => RunSta(() =>
+    {
+        using var view = new BrowserView();
+        bool notified = false;
+        view.Closed += (_, _) => notified = true;
+        var work = view.InvokeAsync(() => throw new Exception("must not execute"));
+        SendMessage(view.NativeHandle, 0x0010, 0, 0);
+        Assert.False(notified);
+        Assert.Throws<InvalidOperationException>(() => work.GetAwaiter().GetResult());
+        Assert.Throws<InvalidOperationException>(() => view.PostMessage("late"));
+        view.ProcessEvents();
+        Assert.True(notified);
+    });
+
+    [NativeFact]
+    public void ClosingHandlerCanCreateAnotherApplicationWindow() => RunSta(() =>
+    {
+        using var first = new BrowserView();
+        BrowserView? next = null;
+        Task? work = null;
+        bool dispatched = false;
+        first.Closed += (_, _) =>
+        {
+            next = new BrowserView();
+            work = next.InvokeAsync(() => { dispatched = true; next.Close(); });
+        };
+        first.Close();
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            BrowserApplication.Run(timeout.Token);
+            Assert.NotNull(next);
+            Assert.NotNull(work);
+            work.GetAwaiter().GetResult();
+            Assert.True(dispatched);
+        }
+        finally { next?.Dispose(); }
+    });
+
+    [NativeFact]
+    public void WorkBudgetLetsOtherWindowsAndShutdownProgress() => RunSta(() =>
+    {
+        using var first = new BrowserView();
+        using var second = new BrowserView();
+        int count = 0;
+        var pending = Enumerable.Range(0, UiWorkQueue.DispatchBudget * 4)
+            .Select(_ => first.InvokeAsync(() => count++)).ToArray();
+        var stop = second.InvokeAsync(() =>
+        {
+            Assert.Equal(UiWorkQueue.DispatchBudget, count);
+            first.Close();
+            second.Close();
+        });
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        BrowserApplication.Run(timeout.Token);
+        stop.GetAwaiter().GetResult();
+        foreach (var task in pending.Take(UiWorkQueue.DispatchBudget))
+            task.GetAwaiter().GetResult();
+        foreach (var task in pending.Skip(UiWorkQueue.DispatchBudget))
+            Assert.Throws<InvalidOperationException>(() => task.GetAwaiter().GetResult());
+    });
+
+    [NativeFact]
+    public void ApplicationLoopDispatchesAllWindowsAndSurvivesFirstClose() => RunSta(() =>
+    {
+        using var first = new BrowserView();
+        using var second = new BrowserView();
+        bool firstLoaded = false;
+        bool secondLoaded = false;
+        first.NavigationCompleted += (_, _) => { firstLoaded = true; first.Close(); };
+        second.NavigationCompleted += (_, _) => { secondLoaded = true; second.Close(); };
+        first.NavigateToHtml("<html>First</html>");
+        second.NavigateToHtml("<html>Second</html>");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        BrowserApplication.Run(timeout.Token);
+        Assert.True(firstLoaded);
+        Assert.True(secondLoaded);
+    });
+
+    [NativeFact]
+    public void InstanceLoopAlsoDispatchesOtherWindows() => RunSta(() =>
+    {
+        using var first = new BrowserView();
+        using var second = new BrowserView();
+        bool loaded = false;
+        second.NavigationCompleted += (_, _) => { loaded = true; first.Close(); second.Close(); };
+        second.NavigateToHtml("<html>Other window</html>");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        first.Run(timeout.Token);
+        Assert.True(loaded);
+    });
+
+    [NativeFact]
+    public void AsyncWorkUsesOwningThreadAndReportsFailures() => RunSta(() =>
+    {
+        using var view = new BrowserView();
+        int ownerThread = Environment.CurrentManagedThreadId;
+        var pending = Task.Run(() => view.InvokeAsync(() =>
+            Assert.Equal(ownerThread, Environment.CurrentManagedThreadId)));
+        var failure = view.InvokeAsync(() => throw new InvalidOperationException("async-work-failed"));
+        using var cancellation = new CancellationTokenSource();
+        var canceled = view.InvokeAsync(() => throw new Exception("must not execute"), cancellation.Token);
+        cancellation.Cancel();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!pending.IsCompleted || !failure.IsCompleted || !canceled.IsCompleted)
+        {
+            timeout.Token.ThrowIfCancellationRequested();
+            view.ProcessEvents();
+            Thread.Sleep(1);
+        }
+        pending.GetAwaiter().GetResult();
+        Assert.Equal("async-work-failed",
+            Assert.Throws<InvalidOperationException>(() => failure.GetAwaiter().GetResult()).Message);
+        Assert.True(canceled.IsCanceled);
+    });
+
+    [NativeFact]
+    public void ClosingAndDisposingFailPendingAndFutureWork() => RunSta(() =>
+    {
+        using var closed = new BrowserView();
+        var pending = closed.InvokeAsync(() => throw new Exception("must not execute"));
+        closed.Close();
+        Assert.Throws<InvalidOperationException>(() => pending.GetAwaiter().GetResult());
+        Assert.Throws<InvalidOperationException>(() => closed.PostMessage("late"));
+        var late = closed.InvokeAsync(() => { });
+        Assert.Throws<InvalidOperationException>(() => late.GetAwaiter().GetResult());
+        using var disposed = new BrowserView();
+        var abandoned = disposed.InvokeAsync(() => { });
+        disposed.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => abandoned.GetAwaiter().GetResult());
+        Assert.Throws<ObjectDisposedException>(() => disposed.PostMessage("late"));
+    });
+
+    [NativeFact]
+    public void ExplicitExitLeavesOwnershipWithCallerAndNestedLoopsAreRejected() => RunSta(() =>
+    {
+        using var view = new BrowserView();
+        var exit = view.InvokeAsync(() =>
+        {
+            Assert.Throws<InvalidOperationException>(() => BrowserApplication.Run());
+            BrowserApplication.Exit();
+        });
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        BrowserApplication.Run(timeout.Token);
+        exit.GetAwaiter().GetResult();
+        Assert.True(view.IsOpen);
+        Assert.Throws<InvalidOperationException>(BrowserApplication.Exit);
+        view.Close();
+        BrowserApplication.Run(timeout.Token);
+    });
+
     [NativeFact]
     public void DisposeDuringInitializationDoesNotInvalidateLaterCallbacks() => RunSta(() =>
     {
@@ -103,4 +256,7 @@ public sealed class NativeLifecycleTests
         if (failure is not null)
             ExceptionDispatchInfo.Capture(failure).Throw();
     }
+
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static partial nint SendMessage(nint window, uint message, nuint wparam, nint lparam);
 }

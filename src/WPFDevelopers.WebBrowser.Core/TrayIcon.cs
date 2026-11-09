@@ -14,9 +14,6 @@ public sealed unsafe class TrayIcon : IDisposable
         internal Exception? Fault;
     }
 
-    [ThreadStatic]
-    private static HashSet<TrayIcon>? _threadIcons;
-
     private readonly int _threadId = Environment.CurrentManagedThreadId;
     private readonly CallbackState _callbacks = new();
     private GCHandle _context;
@@ -24,8 +21,33 @@ public sealed unsafe class TrayIcon : IDisposable
     private bool _processing;
     private int _nextId;
     private Dictionary<int, TrayMenuItem> _commands = [];
+    private EventHandler? _doubleClick;
 
     public event EventHandler<string>? Error;
+
+    /// <summary>Windows-only double-click event. Subscribing delays the single-click menu by the system double-click interval.</summary>
+    public event EventHandler? DoubleClick
+    {
+        add
+        {
+            VerifyAccess();
+            if (!OperatingSystem.IsWindows())
+                throw new PlatformNotSupportedException("Tray double-click events currently require Windows.");
+            if (value is null)
+                return;
+            if (_doubleClick is null)
+                Check(NativeMethods.TraySetDoubleClick(_native, 1));
+            _doubleClick += value;
+        }
+        remove
+        {
+            VerifyAccess();
+            var remaining = _doubleClick - value;
+            if (_doubleClick is not null && remaining is null)
+                Check(NativeMethods.TraySetDoubleClick(_native, 0));
+            _doubleClick = remaining;
+        }
+    }
 
     public TrayIcon(TrayOptions? options = null)
     {
@@ -36,8 +58,8 @@ public sealed unsafe class TrayIcon : IDisposable
             throw new PlatformNotSupportedException("Tray icons support Windows, macOS and Linux.");
         if (OperatingSystem.IsWindows() && Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
             throw new InvalidOperationException("Create the tray on an STA thread. Use [STAThread] on Main.");
-        if (NativeMethods.AbiVersion() != 2)
-            throw new InvalidOperationException("The tray requires native bridge ABI 2. Rebuild the native library.");
+        if (NativeMethods.AbiVersion() != 4)
+            throw new InvalidOperationException("The tray requires native bridge ABI 4. Rebuild the native library.");
         _context = GCHandle.Alloc(_callbacks);
         try
         {
@@ -51,7 +73,7 @@ public sealed unsafe class TrayIcon : IDisposable
             if (_native == 0)
                 _context.Free();
         }
-        (_threadIcons ??= []).Add(this);
+        BrowserRuntime.Current.Register(this);
     }
 
     /// <summary>Replaces the complete menu atomically. Old queued menu commands are ignored.</summary>
@@ -92,6 +114,15 @@ public sealed unsafe class TrayIcon : IDisposable
         Check(NativeMethods.TraySetToolTip(_native, toolTip));
     }
 
+    /// <summary>Uses a rounded, owner-drawn Windows menu matching the supplied application theme.</summary>
+    public void SetMenuTheme(bool dark)
+    {
+        VerifyAccess();
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Custom tray menu themes currently require Windows.");
+        Check(NativeMethods.TraySetMenuTheme(_native, dark ? 1 : 0));
+    }
+
     public void SetIcon(string? iconPath, bool isTemplateIcon = true)
     {
         VerifyAccess();
@@ -103,31 +134,30 @@ public sealed unsafe class TrayIcon : IDisposable
     public void Run(CancellationToken cancellationToken = default)
     {
         VerifyAccess();
-        while (_native != 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Check(NativeMethods.Poll(0, 1));
-            DispatchPendingEvents();
-        }
+        BrowserRuntime.Current.Run(() => _native != 0, cancellationToken);
     }
 
-    /// <summary>Dispatches menu events on the creating thread; GTK events are also pumped on Linux.</summary>
+    /// <summary>Dispatches tray events on the creating thread; GTK events are also pumped on Linux.</summary>
     public void ProcessEvents()
     {
         VerifyAccess();
+        BrowserRuntime.Current.ProcessEvents();
+    }
+
+    internal void DispatchEvents()
+    {
         if (_processing)
             return;
         _processing = true;
         try
         {
-            if (OperatingSystem.IsLinux())
-                Check(NativeMethods.Poll(0, 0));
             if (_callbacks.Fault is { } fault)
             {
                 _callbacks.Fault = null;
                 ExceptionDispatchInfo.Capture(fault).Throw();
             }
-            while (_native != 0 && _callbacks.Events.TryDequeue(out var notification))
+            for (int i = 0; i < UiWorkQueue.DispatchBudget && _native != 0
+                && _callbacks.Events.TryDequeue(out var notification); i++)
             {
                 if (notification.Id == 0)
                 {
@@ -136,20 +166,13 @@ public sealed unsafe class TrayIcon : IDisposable
                     else
                         throw new InvalidOperationException(notification.Error);
                 }
+                else if (notification.Id == -1)
+                    _doubleClick?.Invoke(this, EventArgs.Empty);
                 else if (_commands.TryGetValue(notification.Id, out var item))
                     item.InvokeClick();
             }
         }
         finally { _processing = false; }
-    }
-
-    internal static void DispatchPendingEvents()
-    {
-        if (_threadIcons is not { Count: > 0 } icons)
-            return;
-        foreach (var icon in icons.ToArray())
-            if (icon._native != 0)
-                icon.ProcessEvents();
     }
 
     public void Dispose()
@@ -159,9 +182,10 @@ public sealed unsafe class TrayIcon : IDisposable
         VerifyAccess();
         NativeMethods.TrayDestroy(_native);
         _native = 0;
-        _threadIcons?.Remove(this);
+        BrowserRuntime.Current.Unregister(this);
         _context.Free();
         _commands.Clear();
+        _doubleClick = null;
     }
 
     private void VerifyAccess()

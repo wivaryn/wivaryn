@@ -1,4 +1,5 @@
 #include "common.h"
+#include "selection_script.h"
 #include <gtk/gtk.h>
 #include <gtk/gtkx.h>
 #include <gdk/gdkx.h>
@@ -10,6 +11,7 @@
 
 namespace {
 struct Browser {
+    GtkApplication* application = nullptr;
     GtkWidget* window = nullptr;
     WebKitWebView* view = nullptr;
     WebKitUserContentManager* manager = nullptr;
@@ -18,6 +20,13 @@ struct Browser {
     bool alive = true;
     bool open = true;
     bool failed_navigation = false;
+    bool default_context_menu = true;
+    bool embedded = false;
+    bool notify_close = false;
+
+    ~Browser() {
+        if (application) g_object_unref(application);
+    }
 
     void emit(int kind, const char* text = "") const {
         if (alive) callback(context, kind, text);
@@ -38,8 +47,17 @@ void script_finished(GObject* source, GAsyncResult* result, gpointer data) {
 }
 }
 
-WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, int height,
-    int developer_tools, const char* user_data, wb_callback callback, void* context) {
+static void* create_browser(void* parent, const char* application_id, const char* title, int width, int height,
+    int developer_tools, int default_context_menu, const char* user_data,
+    wb_callback callback, void* context) {
+    if (application_id) {
+        if (!g_application_id_is_valid(application_id)) {
+            fail("Invalid Linux desktop application ID.");
+            return nullptr;
+        }
+        g_set_prgname(application_id);
+        gdk_set_program_class(application_id);
+    }
     if (parent && !gdk_display_get_default()) gdk_set_allowed_backends("x11");
     if (!gtk_init_check(nullptr, nullptr)) { fail("GTK initialization failed. A graphical display is required."); return nullptr; }
     if (parent && !GDK_IS_X11_DISPLAY(gdk_display_get_default())) {
@@ -49,6 +67,17 @@ WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, in
     auto state = std::make_shared<Browser>();
     state->callback = callback;
     state->context = context;
+    state->default_context_menu = default_context_menu != 0;
+    state->embedded = parent != nullptr;
+    if (application_id) {
+        state->application = gtk_application_new(application_id, G_APPLICATION_NON_UNIQUE);
+        GError* error = nullptr;
+        if (!g_application_register(G_APPLICATION(state->application), nullptr, &error)) {
+            fail(error ? error->message : "Could not register the desktop application.");
+            if (error) g_error_free(error);
+            return nullptr;
+        }
+    }
     auto* data_manager = webkit_website_data_manager_new(
         "base-data-directory", user_data, "base-cache-directory", user_data, nullptr);
     auto* web_context = webkit_web_context_new_with_website_data_manager(data_manager);
@@ -75,16 +104,32 @@ WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, in
         WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
     webkit_user_content_manager_add_script(state->manager, script);
     webkit_user_script_unref(script);
+    script = webkit_user_script_new(selection_script,
+        WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
+    webkit_user_content_manager_add_script(state->manager, script);
+    webkit_user_script_unref(script);
     state->view = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW,
         "web-context", web_context, "user-content-manager", state->manager, nullptr));
     g_object_unref(web_context);
+    g_signal_connect(state->view, "context-menu",
+        G_CALLBACK(+[](WebKitWebView*, WebKitContextMenu*, GdkEvent*, WebKitHitTestResult*, gpointer data) -> gboolean {
+            return !static_cast<Browser*>(data)->default_context_menu;
+        }), state.get());
     webkit_settings_set_enable_developer_extras(webkit_web_view_get_settings(state->view), developer_tools != 0);
     state->window = parent ? gtk_plug_new(static_cast<Window>(reinterpret_cast<uintptr_t>(parent)))
-                           : gtk_window_new(GTK_WINDOW_TOPLEVEL);
+        : state->application ? gtk_application_window_new(state->application)
+        : gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(state->window), title);
     gtk_window_set_default_size(GTK_WINDOW(state->window), width, height);
     gtk_container_add(GTK_CONTAINER(state->window), GTK_WIDGET(state->view));
     g_object_ref(state->view);
+    g_signal_connect(state->window, "delete-event",
+        G_CALLBACK(+[](GtkWidget*, GdkEvent*, gpointer data) -> gboolean {
+            auto* state = static_cast<Browser*>(data);
+            if (!state->notify_close) return FALSE;
+            state->emit(9);
+            return TRUE;
+        }), state.get());
     g_signal_connect(state->window, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer data) {
         auto* state = static_cast<Browser*>(data);
         state->open = false;
@@ -110,10 +155,40 @@ WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, in
     g_signal_connect(state->view, "web-process-terminated",
         G_CALLBACK(+[](WebKitWebView*, WebKitWebProcessTerminationReason reason, gpointer data) {
             auto* state = static_cast<Browser*>(data);
-            state->emit(3, ("WebKit web process terminated (reason " + std::to_string(reason) + ").").c_str());
+            state->emit(8, ("WebKit web process terminated (reason " + std::to_string(reason) + ").").c_str());
         }), state.get());
     gtk_widget_show_all(state->window);
     return new Owner(std::move(state));
+}
+
+WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, int height,
+    int developer_tools, int default_context_menu, const char* user_data,
+    wb_callback callback, void* context) {
+    return create_browser(parent, nullptr, title, width, height, developer_tools,
+        default_context_menu, user_data, callback, context);
+}
+
+WB_EXPORT void* WB_CALL wb_create_linux_desktop(const char* application_id, const char* title,
+    int width, int height, int developer_tools, int default_context_menu, const char* user_data,
+    wb_callback callback, void* context) {
+    return create_browser(nullptr, application_id, title, width, height, developer_tools,
+        default_context_menu, user_data, callback, context);
+}
+
+WB_EXPORT int WB_CALL wb_window_set_icon(void* value, const char* path) {
+    auto& state = browser(value);
+    if (!state.open || !state.window) return fail("The browser is closed.");
+    if (state.embedded) return fail("Window icons require a standalone window.");
+    GError* error = nullptr;
+    auto* icon = gdk_pixbuf_new_from_file(path, &error);
+    if (!icon) {
+        fail(error ? error->message : "Could not load the window icon.");
+        if (error) g_error_free(error);
+        return 0;
+    }
+    gtk_window_set_icon(GTK_WINDOW(state.window), icon);
+    g_object_unref(icon);
+    return 1;
 }
 
 WB_EXPORT void* WB_CALL wb_handle(void* value) {
@@ -125,6 +200,30 @@ WB_EXPORT void* WB_CALL wb_handle(void* value) {
 }
 
 WB_EXPORT int WB_CALL wb_is_open(void* value) { return browser(value).open; }
+WB_EXPORT int WB_CALL wb_window_action(void* value, int action, int argument) {
+    auto& state = browser(value);
+    if (!state.open || !state.window) return fail("The browser is closed.");
+    if (state.embedded) return fail("Window visibility requires a standalone window.");
+    switch (action) {
+        case 1:
+            gtk_widget_show(state.window);
+            gtk_window_deiconify(GTK_WINDOW(state.window));
+            break;
+        case 2:
+            gtk_widget_hide(state.window);
+            break;
+        case 3:
+            gtk_window_present(GTK_WINDOW(state.window));
+            break;
+        case 10:
+            state.notify_close = argument != 0;
+            break;
+        default:
+            return fail("This window action is not supported on Linux.");
+    }
+    return 1;
+}
+
 WB_EXPORT int WB_CALL wb_navigate(void* value, const char* content, int is_html) {
     auto& state = browser(value);
     if (!state.open) return fail("The browser is closed.");
