@@ -1,4 +1,4 @@
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 /// <summary>Coordinates browser and tray events on the calling UI thread.</summary>
 public static class BrowserApplication

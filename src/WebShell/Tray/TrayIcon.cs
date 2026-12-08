@@ -3,9 +3,9 @@ using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
-/// <summary>A native tray icon with user-defined menus; no browser or Avalonia instance is required.</summary>
+/// <summary>A native tray icon with user-defined menus; no browser instance is required.</summary>
 public sealed unsafe class TrayIcon : IDisposable
 {
     private sealed class CallbackState
@@ -58,6 +58,7 @@ public sealed unsafe class TrayIcon : IDisposable
             throw new PlatformNotSupportedException("Tray icons support Windows, macOS and Linux.");
         if (OperatingSystem.IsWindows() && Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
             throw new InvalidOperationException("Create the tray on an STA thread. Use [STAThread] on Main.");
+        NativeMethods.EnsureInitialized();
         if (NativeMethods.AbiVersion() != 4)
             throw new InvalidOperationException("The tray requires native bridge ABI 4. Rebuild the native library.");
         _context = GCHandle.Alloc(_callbacks);

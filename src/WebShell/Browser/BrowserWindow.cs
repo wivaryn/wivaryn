@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 public enum BrowserWindowState
 {

@@ -1,4 +1,4 @@
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 internal sealed class UiWorkQueue
 {

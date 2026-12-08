@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 /// <summary>An immutable, memory-backed application with an explicit command allowlist.</summary>
 public sealed class LocalApplication

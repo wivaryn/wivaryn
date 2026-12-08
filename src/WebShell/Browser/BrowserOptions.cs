@@ -1,8 +1,8 @@
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 public sealed class BrowserOptions
 {
-    public string Title { get; init; } = "WPFDevelopers WebBrowser";
+    public string Title { get; init; } = "web-shell";
     public int Width { get; init; } = 1024;
     public int Height { get; init; } = 768;
     public bool EnableDeveloperTools { get; init; }
@@ -17,7 +17,7 @@ public sealed class BrowserOptions
     /// <summary>Linux standalone application ID matching an installed .desktop filename, without its extension.</summary>
     public string? LinuxApplicationId { get; init; }
 
-    // WebView2 needs a writable profile location even when the executable is installed read-only.
+    // Keep the established profile path across the rename; WebView2 also needs it writable.
     public string UserDataDirectory { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "WPFDevelopers.WebBrowser", "WebView2");

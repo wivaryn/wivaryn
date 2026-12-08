@@ -4,7 +4,7 @@ using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 /// <summary>A thread-affine system WebView, either standalone or embedded in a native parent.</summary>
 public sealed unsafe partial class BrowserView : IDisposable
@@ -71,6 +71,7 @@ public sealed unsafe partial class BrowserView : IDisposable
             throw new InvalidOperationException("Create the WebView on an STA thread. Use [STAThread] on Main.");
 
         _embedded = embedded;
+        NativeMethods.EnsureInitialized();
         if (NativeMethods.AbiVersion() != 4)
             throw new InvalidOperationException("Incompatible native bridge. Rebuild the native library.");
         if (options.CenterOnCursorScreen && (NativeMethods.Features() & 4) == 0)

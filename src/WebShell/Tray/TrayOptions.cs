@@ -1,8 +1,8 @@
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 public sealed class TrayOptions
 {
-    public string ToolTip { get; init; } = "WPFDevelopers WebBrowser";
+    public string ToolTip { get; init; } = "web-shell";
 
     /// <summary>Absolute .ico path on Windows, image path on macOS, PNG path on Linux; null uses a system icon.</summary>
     public string? IconPath { get; init; }

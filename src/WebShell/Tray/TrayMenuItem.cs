@@ -1,4 +1,4 @@
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 /// <summary>A menu definition. Apply changes by calling TrayIcon.SetMenu again.</summary>
 public sealed class TrayMenuItem

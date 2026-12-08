@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(ApplicationRequest))]
