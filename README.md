@@ -6,6 +6,8 @@
 
 `web-shell` 是面向 .NET 8、9、10、11 的跨平台 Web 应用框架。它使用系统自带的 WebView，在原生窗口中运行 HTML、CSS 和 JavaScript，并提供托盘图标以及 C# 与网页之间的消息通信。
 
+项目地址：[GitHub](https://github.com/yanjinhuagood/web-shell) · [AtomGit](https://atomgit.com/yanjinhua/web-shell) · [Gitee](https://gitee.com/yanjinhua/web-shell)
+
 | 平台 | WebView |
 |---|---|
 | Windows | WebView2 |
