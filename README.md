@@ -4,6 +4,8 @@
 
 # web-shell
 
+[![NuGet downloads](https://img.shields.io/nuget/dt/web-shell?label=NuGet%20downloads)](https://www.nuget.org/packages/web-shell)
+
 `web-shell` 是面向 .NET 8、9、10、11 的跨平台 Web 应用框架。它使用系统自带的 WebView，在原生窗口中运行 HTML、CSS 和 JavaScript，并提供托盘图标以及 C# 与网页之间的消息通信。
 
 项目地址：[GitHub](https://github.com/yanjinhuagood/web-shell) · [AtomGit](https://atomgit.com/yanjinhua/web-shell) · [Gitee](https://gitee.com/yanjinhua/web-shell)
@@ -59,11 +61,7 @@ Windows x64 的发布目录应只有一个 `MyWebShellApp.exe`；发布后双击
 | [TrayDemo](samples/TrayDemo/Program.cs) | 系统托盘、菜单和事件 |
 | [LocalApp](samples/LocalApp/Program.cs) | 本地 Web 应用与类型化命令（Windows） |
 
-Windows x64 首次运行前，在仓库根目录构建原生桥接库：
-
-```powershell
-.\scripts\build-native.ps1
-```
+示例项目通过 NuGet 包 `web-shell`（`0.1.0-preview`）引用库及原生桥接资产，不需要先在仓库中构建桥接库。
 
 然后运行示例：
 
