@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace WPFDevelopers.WebBrowser.Tests;
+namespace WebShell.Tests;
 
 public sealed class CoreContractTests
 {
@@ -16,8 +16,7 @@ public sealed class CoreContractTests
     {
         var references = typeof(BrowserView).Assembly.GetReferencedAssemblies();
         Assert.DoesNotContain(references, reference =>
-            reference.Name!.StartsWith("Avalonia", StringComparison.Ordinal) ||
-            reference.Name.StartsWith("PresentationFramework", StringComparison.Ordinal) ||
+            reference.Name!.StartsWith("PresentationFramework", StringComparison.Ordinal) ||
             reference.Name.StartsWith("System.Windows.Forms", StringComparison.Ordinal));
     }
 

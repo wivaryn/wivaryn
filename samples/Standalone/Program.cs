@@ -1,4 +1,4 @@
-using WPFDevelopers.WebBrowser;
+using WebShell;
 
 internal static class Program
 {
@@ -41,9 +41,21 @@ internal static class Program
                 <html><head><meta charset="utf-8"><title>Standalone WebView</title></head>
                 <body>
                   <h1>Independent, NativeAOT-compatible WebView</h1>
-                  <p>No Avalonia, WPF or WinForms dependency.</p>
+                  <p>No UI framework dependency.</p>
                   <button onclick="window.external.sendMessage('Hello from JavaScript')">Send to C#</button>
                   <pre id="result"></pre>
+                  <h2>Audio and video playback</h2>
+                  <p>These MDN CC0 test samples require an internet connection.</p>
+                  <h3>Audio: T-Rex roar</h3>
+                  <audio controls preload="none">
+                    <source src="https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3" type="audio/mpeg">
+                    Your browser does not support HTML audio.
+                  </audio>
+                  <h3>Video: Flower</h3>
+                  <video controls preload="metadata" width="640" style="max-width: 100%; height: auto">
+                    <source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4">
+                    Your browser does not support HTML video.
+                  </video>
                   <script>
                     window.addEventListener('message', event => {
                       document.getElementById('result').textContent = event.data;

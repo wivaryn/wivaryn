@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Xunit;
 
-namespace WPFDevelopers.WebBrowser.Tests;
+namespace WebShell.Tests;
 
 public sealed partial class NativeTrayTests
 {

@@ -1,4 +1,4 @@
-using WPFDevelopers.WebBrowser;
+using WebShell;
 
 internal static class Program
 {

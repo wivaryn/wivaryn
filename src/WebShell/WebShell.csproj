@@ -1,14 +1,33 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Description>Independent, NativeAOT-compatible system WebView hosting. No Avalonia dependency.</Description>
+    <AssemblyName>WebShell</AssemblyName>
+    <RootNamespace>WebShell</RootNamespace>
+    <PackageId>web-shell</PackageId>
+    <Description>NativeAOT-compatible system WebView hosting for console applications.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="WPFDevelopers.WebBrowser.Tests" />
+    <InternalsVisibleTo Include="WebShell.Tests" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\..\docs\*.md" Pack="true" PackagePath="docs\" />
     <None Include="..\..\artifacts\native\**\*" Pack="true"
           PackagePath="runtimes\%(RecursiveDir)native\%(Filename)%(Extension)" Visible="false" />
+    <None Include="buildTransitive\web-shell.targets" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="..\..\templates\web-shell\**\*" Exclude="..\..\templates\web-shell\WebShellDemo.csproj" Pack="true"
+          PackagePath="templates\web-shell\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="$(BaseIntermediateOutputPath)web-shell-template\WebShellDemo.csproj" Pack="true"
+          PackagePath="templates\web-shell\" Visible="false" />
   </ItemGroup>
+  <Target Name="PrepareWebShellTemplate" BeforeTargets="_GetPackageFiles">
+    <ReadLinesFromFile File="..\..\templates\web-shell\WebShellDemo.csproj">
+      <Output TaskParameter="Lines" ItemName="_WebShellTemplateLines" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_WebShellVersionedTemplate Include="@(_WebShellTemplateLines->Replace('Version=&quot;0.1.0-preview&quot;', 'Version=&quot;$(PackageVersion)&quot;'))" />
+    </ItemGroup>
+    <MakeDir Directories="$(BaseIntermediateOutputPath)web-shell-template" />
+    <WriteLinesToFile File="$(BaseIntermediateOutputPath)web-shell-template\WebShellDemo.csproj"
+                      Lines="@(_WebShellVersionedTemplate)" Overwrite="true" />
+  </Target>
 </Project>

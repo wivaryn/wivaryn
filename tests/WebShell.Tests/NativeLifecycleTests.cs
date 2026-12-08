@@ -2,7 +2,7 @@ using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using Xunit;
 
-namespace WPFDevelopers.WebBrowser.Tests;
+namespace WebShell.Tests;
 
 public sealed class NativeFactAttribute : FactAttribute
 {

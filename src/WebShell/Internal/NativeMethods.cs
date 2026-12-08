@@ -1,11 +1,72 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace WPFDevelopers.WebBrowser;
+namespace WebShell;
 
 internal static unsafe partial class NativeMethods
 {
-    private const string Library = "wpfdevelopers_webbrowser";
+    private const string Library = "web_shell";
+    private static readonly Lazy<nint> EmbeddedLibrary = new(LoadEmbeddedLibrary);
+
+    static NativeMethods()
+    {
+        NativeLibrary.SetDllImportResolver(typeof(NativeMethods).Assembly, ResolveLibrary);
+    }
+
+    internal static void EnsureInitialized() { }
+
+    private static nint ResolveLibrary(string libraryName, Assembly assembly, DllImportSearchPath? searchPath) =>
+        libraryName == Library ? EmbeddedLibrary.Value : 0;
+
+    private static nint LoadEmbeddedLibrary()
+    {
+        using Stream? resource = Assembly.GetEntryAssembly()?.GetManifestResourceStream("WebShell.NativeBridge");
+        if (resource is null)
+            return 0;
+
+        string name = OperatingSystem.IsWindows() ? "web_shell.dll"
+            : OperatingSystem.IsMacOS() ? "libweb_shell.dylib"
+            : OperatingSystem.IsLinux() ? "libweb_shell.so"
+            : throw new PlatformNotSupportedException("The embedded native bridge requires Windows, macOS or Linux.");
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("web-shell-");
+        string path = Path.Combine(directory.FullName, name);
+        nint handle;
+        try
+        {
+            using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                resource.CopyTo(file);
+            handle = NativeLibrary.Load(path);
+        }
+        catch
+        {
+            RemoveTemporaryBridge(path, directory.FullName);
+            throw;
+        }
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            NativeLibrary.Free(handle);
+            RemoveTemporaryBridge(path, directory.FullName);
+        };
+        return handle;
+    }
+
+    private static void RemoveTemporaryBridge(string path, string directory)
+    {
+        try
+        {
+            File.Delete(path);
+            Directory.Delete(directory);
+        }
+        catch (IOException error)
+        {
+            Console.Error.WriteLine($"Unable to remove web-shell temporary files: {error.Message}");
+        }
+        catch (UnauthorizedAccessException error)
+        {
+            Console.Error.WriteLine($"Unable to remove web-shell temporary files: {error.Message}");
+        }
+    }
 
     [LibraryImport(Library, EntryPoint = "wb_abi_version")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]

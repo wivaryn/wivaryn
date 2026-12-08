@@ -61,7 +61,7 @@ static void* create_browser(void* parent, const char* application_id, const char
     if (parent && !gdk_display_get_default()) gdk_set_allowed_backends("x11");
     if (!gtk_init_check(nullptr, nullptr)) { fail("GTK initialization failed. A graphical display is required."); return nullptr; }
     if (parent && !GDK_IS_X11_DISPLAY(gdk_display_get_default())) {
-        fail("Avalonia embedding requires an X11 display; Wayland embedding is not supported.");
+        fail("GTK embedding requires an X11 display; Wayland embedding is not supported.");
         return nullptr;
     }
     auto state = std::make_shared<Browser>();

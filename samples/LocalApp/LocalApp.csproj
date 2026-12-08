@@ -6,6 +6,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\WPFDevelopers.WebBrowser.Core\WPFDevelopers.WebBrowser.Core.csproj" />
+    <ProjectReference Include="..\..\src\WebShell\WebShell.csproj" />
   </ItemGroup>
 </Project>

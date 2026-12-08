@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+    <OutputType Condition="'$(Configuration)' == 'Release' And $(RuntimeIdentifier.StartsWith('win-'))">WinExe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PublishAot>true</PublishAot>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="web-shell" Version="0.1.0-preview" />
+    <EmbeddedResource Include="wwwroot\index.html" LogicalName="WebShellDemo.IndexHtml" />
+    <EmbeddedResource Include="wwwroot\logo.png" LogicalName="WebShellDemo.Logo" />
+  </ItemGroup>
+</Project>

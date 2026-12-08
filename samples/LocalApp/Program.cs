@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using WPFDevelopers.WebBrowser;
+using WebShell;
 
 internal sealed record Greeting(string Name);
 internal sealed record GreetingResult(string Text);

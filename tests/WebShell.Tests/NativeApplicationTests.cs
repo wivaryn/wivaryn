@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Xunit;
 
-namespace WPFDevelopers.WebBrowser.Tests;
+namespace WebShell.Tests;
 
 public sealed class NativeApplicationTests
 {
