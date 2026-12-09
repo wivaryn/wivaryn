@@ -62,6 +62,20 @@ Windows x64 的发布目录应只有一个 `MyWivarynApp.exe`；发布后双击�
 | [LocalApp](https://github.com/wivaryn/wivaryn/blob/main/samples/LocalApp/Program.cs) | 本地 Web 应用与类型化命令（Windows） |
 | [CustomWindow](https://github.com/wivaryn/wivaryn/blob/main/samples/CustomWindow/Program.cs) | 自定义标题栏、窗口控制及桌面客户端界面（Windows，仅界面演示） |
 
+### 界面截图
+
+**Standalone**
+
+![Standalone 示例截图](https://raw.githubusercontent.com/wivaryn/wivaryn/main/docs/images/Standalone.png)
+
+**TrayDemo**
+
+![TrayDemo 示例截图](https://raw.githubusercontent.com/wivaryn/wivaryn/main/docs/images/TrayDemo.png)
+
+**CustomWindow**
+
+![CustomWindow 示例截图](https://raw.githubusercontent.com/wivaryn/wivaryn/main/docs/images/CustomWindow.png)
+
 示例项目通过 NuGet 包 `Wivaryn`（`0.1.0-preview`）引用库及原生桥接资产。新包发布后，不需要先在仓库中构建桥接库。
 
 然后运行示例：
