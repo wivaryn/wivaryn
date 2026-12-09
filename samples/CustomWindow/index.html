@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wivaryn Studio</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; color: #242936; background: #f7f8fa; }
+    body { margin: 0; overflow: hidden; }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .app { display: flex; height: 100vh; min-width: 560px; }
+    .sidebar { width: 238px; flex: none; background: #eff1f5; display: flex; flex-direction: column; padding: 21px 14px 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 15px; font-weight: 700; }
+    .logo { display: grid; place-items: center; width: 32px; height: 32px; color: white; border-radius: 10px; background: #526ceb; font-size: 18px; }
+    .new-chat { margin: 29px 0 26px; padding: 11px 13px; border: 1px solid #dfe3eb; border-radius: 9px; background: white; text-align: left; color: #3d54c6; font-weight: 600; }
+    .section-label { padding: 0 10px; font-size: 12px; color: #9299a8; }
+    .history { margin-top: 12px; padding: 11px 10px; border-radius: 8px; background: #e4e8f4; font-size: 13px; color: #49536a; }
+    .sidebar-footer { margin-top: auto; padding: 13px 10px; border-top: 1px solid #dfe3e9; color: #737d90; font-size: 12px; }
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fff; }
+    .titlebar { display: flex; align-items: center; height: 52px; flex: none; border-bottom: 1px solid #f0f1f4; user-select: none; }
+    .title-drag { flex: 1; height: 100%; display: flex; align-items: center; padding: 0 22px; color: #687184; font-size: 13px; }
+    .window-controls { display: flex; height: 100%; }
+    .window-controls button { display: grid; place-items: center; width: 46px; border: 0; background: transparent; color: #596173; }
+    .window-controls button:hover { background: #f0f1f4; }
+    .window-controls .close:hover { background: #e74856; color: white; }
+    .window-controls svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+    .content { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; overflow: auto; padding: 32px 28px 22px; }
+    .conversation { width: min(680px, 100%); margin: auto 0; }
+    .welcome-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; background: #edf0ff; color: #526ceb; font-size: 24px; font-weight: 700; }
+    h1 { margin: 22px 0 10px; font-size: 27px; letter-spacing: -.4px; }
+    .subtitle { color: #8992a2; font-size: 14px; line-height: 1.8; }
+    .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 32px; }
+    .card { padding: 16px; border: 1px solid #edf0f4; border-radius: 12px; color: #616d80; font-size: 13px; line-height: 1.7; }
+    .card strong { display: block; color: #3e4859; font-size: 14px; margin-bottom: 4px; }
+    .composer { width: min(680px, 100%); flex: none; margin-top: 30px; border: 1px solid #e2e6ee; border-radius: 15px; box-shadow: 0 4px 20px #2838580d; padding: 14px; }
+    textarea { display: block; width: 100%; height: 54px; resize: none; border: 0; outline: 0; color: #3c4656; background: transparent; }
+    textarea::placeholder { color: #abb2bf; }
+    .composer-bottom { display: flex; justify-content: space-between; align-items: center; color: #a0a8b6; font-size: 12px; }
+    .send { border: 0; border-radius: 8px; padding: 8px 13px; color: white; background: #596fe7; }
+    .hint { margin-top: 12px; color: #a7afbc; font-size: 12px; text-align: center; }
+    .resize { position: fixed; z-index: 10; }
+    .top, .bottom { left: 8px; right: 8px; height: 5px; cursor: ns-resize; }
+    .top { top: 0; } .bottom { bottom: 0; }
+    .left, .right { top: 8px; bottom: 8px; width: 5px; cursor: ew-resize; }
+    .left { left: 0; } .right { right: 0; }
+    .top-left, .top-right, .bottom-left, .bottom-right { width: 8px; height: 8px; }
+    .top-left { top: 0; left: 0; cursor: nwse-resize; } .top-right { top: 0; right: 0; cursor: nesw-resize; }
+    .bottom-left { bottom: 0; left: 0; cursor: nesw-resize; } .bottom-right { bottom: 0; right: 0; cursor: nwse-resize; }
+    body.maximized .resize { display: none; }
+    @media (max-width: 760px) { .sidebar { width: 180px; } .cards { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="logo">W</span> Wivaryn Studio</div>
+      <button class="new-chat" id="new-chat">＋ &nbsp;新建对话</button>
+      <div class="section-label">最近</div>
+      <div class="history">自定义窗口示例</div>
+      <div class="sidebar-footer">Windows 桌面客户端示例</div>
+    </aside>
+    <main class="main">
+      <header class="titlebar">
+        <div class="title-drag" id="title-drag">Wivaryn Studio &nbsp; / &nbsp; 新建对话</div>
+        <div class="window-controls">
+          <button data-command="minimize" aria-label="最小化" title="最小化"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+          <button data-command="maximize" id="maximize" aria-label="最大化" title="最大化"><svg viewBox="0 0 12 12"><path id="maximize-icon" d="M1.5 1.5h9v9h-9z"/></svg></button>
+          <button data-command="close" class="close" aria-label="关闭" title="关闭"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9m0-9l-9 9"/></svg></button>
+        </div>
+      </header>
+      <div class="content">
+        <section class="conversation">
+          <div class="welcome-icon">W</div>
+          <h1>你好，有什么可以帮你？</h1>
+          <div class="subtitle">这是一个使用 Web 技术构建的桌面窗口示例。<br>试着拖动标题栏，或者使用右上角的窗口控制按钮。</div>
+          <div class="cards">
+            <div class="card"><strong>自定义标题栏</strong>拖动、双击最大化，右键打开系统菜单。</div>
+            <div class="card"><strong>原生窗口体验</strong>通过窗口边缘调整大小，支持最小化和还原。</div>
+          </div>
+        </section>
+        <div class="composer">
+          <textarea id="input" placeholder="输入消息，体验客户端布局..." aria-label="输入消息"></textarea>
+          <div class="composer-bottom"><span>界面演示 · 未连接 AI 服务</span><button class="send" id="send">发送 ↑</button></div>
+        </div>
+        <div class="hint" id="hint" aria-live="polite">本示例仅展示窗口与界面，不会发送或保存消息。</div>
+      </div>
+    </main>
+  </div>
+  <div class="resize top" data-edge="top"></div><div class="resize bottom" data-edge="bottom"></div>
+  <div class="resize left" data-edge="left"></div><div class="resize right" data-edge="right"></div>
+  <div class="resize top-left" data-edge="top-left"></div><div class="resize top-right" data-edge="top-right"></div>
+  <div class="resize bottom-left" data-edge="bottom-left"></div><div class="resize bottom-right" data-edge="bottom-right"></div>
+  <script>
+    const send = command => window.external.sendMessage(command);
+    const title = document.getElementById('title-drag');
+    let pendingDrag = null;
+    document.querySelectorAll('[data-command]').forEach(button =>
+      button.addEventListener('click', () => send(button.dataset.command)));
+    function startDrag(event, command) {
+      if (event.button === 0) pendingDrag = { x: event.screenX, y: event.screenY, command };
+    }
+    title.addEventListener('mousedown', event => startDrag(event, 'drag'));
+    document.querySelectorAll('[data-edge]').forEach(edge =>
+      edge.addEventListener('mousedown', event => startDrag(event, 'resize-' + edge.dataset.edge)));
+    window.addEventListener('mousemove', event => {
+      if (!pendingDrag) return;
+      if (!(event.buttons & 1)) { pendingDrag = null; return; }
+      if (Math.abs(event.screenX - pendingDrag.x) + Math.abs(event.screenY - pendingDrag.y) < 3) return;
+      const command = pendingDrag.command;
+      pendingDrag = null;
+      send(command);
+    });
+    window.addEventListener('mouseup', () => pendingDrag = null);
+    window.addEventListener('blur', () => pendingDrag = null);
+    title.addEventListener('dblclick', () => send('maximize'));
+    title.addEventListener('contextmenu', event => { event.preventDefault(); send('system-menu'); });
+    window.addEventListener('message', event => {
+      if (event.data === 'normal' || event.data === 'maximized') {
+        const maximized = event.data === 'maximized';
+        document.body.classList.toggle('maximized', maximized);
+        const button = document.getElementById('maximize');
+        button.title = maximized ? '还原' : '最大化';
+        button.setAttribute('aria-label', button.title);
+        document.getElementById('maximize-icon').setAttribute('d', maximized
+          ? 'M3.5 1.5h7v7h-2M1.5 3.5h7v7h-7z' : 'M1.5 1.5h9v9h-9z');
+      } else if (event.data === 'smoke-test') {
+        if (!document.body.classList.contains('maximized') && document.getElementById('maximize').title === '最大化')
+          send('smoke-ok');
+      }
+    });
+    document.getElementById('new-chat').addEventListener('click', () => {
+      document.getElementById('input').value = '';
+      document.getElementById('hint').textContent = '本示例仅展示窗口与界面，不会发送或保存消息。';
+      document.getElementById('input').focus();
+    });
+    document.getElementById('send').addEventListener('click', () => {
+      document.getElementById('hint').textContent = '这是界面演示，未连接 AI 服务，消息不会发送。';
+    });
+    send('ready');
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ApplicationManifest>..\app.manifest</ApplicationManifest>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Wivaryn\Wivaryn.csproj" />
+    <EmbeddedResource Include="index.html" LogicalName="CustomWindow.index.html" />
+  </ItemGroup>
+</Project>
