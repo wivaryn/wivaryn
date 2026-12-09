@@ -7,6 +7,17 @@ internal static class Program
     {
         try
         {
+            using var browser = new BrowserView(new BrowserOptions { Title = "NativeAOT tray demo" });
+            browser.Error += (_, error) => throw new InvalidOperationException(error);
+            browser.NavigateToHtml("""
+                <!doctype html>
+                <html><head><meta charset="utf-8"><title>Tray demo</title></head>
+                <body>
+                  <h1>NativeAOT tray demo</h1>
+                  <p>Use the system tray icon to open the menu and interact with the application.</p>
+                  <p>Closing this window leaves the tray running. Select Quit in the tray menu to exit.</p>
+                </body></html>
+                """);
             using var tray = new TrayIcon(new TrayOptions { ToolTip = "Independent NativeAOT tray" });
             if (OperatingSystem.IsWindows())
                 tray.DoubleClick += (_, _) => Console.WriteLine("Tray icon double-clicked.");
@@ -34,6 +45,8 @@ internal static class Program
                     quitSelected = true;
                     Console.WriteLine("tray-menu-ok");
                     tray.Dispose();
+                    if (browser.IsOpen)
+                        browser.Close();
                 };
                 tray.SetMenu([
                     hello,
@@ -51,7 +64,7 @@ internal static class Program
             Console.WriteLine($"Tray ready. PID: {Environment.ProcessId}");
             using var timeout = new CancellationTokenSource();
             if (smokeTest) timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            tray.Run(timeout.Token);
+            BrowserApplication.Run(timeout.Token);
             return smokeTest && !quitSelected ? 1 : 0;
         }
         catch (Exception exception)
