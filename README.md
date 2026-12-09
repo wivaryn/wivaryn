@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/wivaryn/wivaryn/main/Logo.png" alt="Wivaryn logo" width="160">
-</p>
+![Wivaryn logo](https://raw.githubusercontent.com/wivaryn/wivaryn/main/Logo.png)
 
 # Wivaryn
 
