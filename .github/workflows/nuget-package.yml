@@ -20,11 +20,11 @@ jobs:
           - runner: ubuntu-24.04
             platform: linux
             rid: linux-x64
-          - runner: macos-14
+          - runner: macos-15-intel
             platform: macos
             rid: osx-x64
             arch: x86_64
-          - runner: macos-14
+          - runner: macos-15
             platform: macos
             rid: osx-arm64
             arch: arm64
