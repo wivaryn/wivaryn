@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Logo.png" alt="Wivaryn logo" width="160">
+  <img src="https://raw.githubusercontent.com/wivaryn/wivaryn/main/Logo.png" alt="Wivaryn logo" width="160">
 </p>
 
 # Wivaryn
@@ -8,7 +8,7 @@
 
 `Wivaryn` 是面向 .NET 8、9、10、11 的跨平台 Web 桌面应用框架。它使用系统自带的 WebView，在原生窗口中运行 HTML、CSS 和 JavaScript，并提供托盘图标以及 C# 与网页之间的消息通信。
 
-项目地址：[GitHub](https://github.com/yanjinhuagood/web-shell) · [AtomGit](https://atomgit.com/yanjinhua/web-shell) · [Gitee](https://gitee.com/yanjinhua/web-shell)
+项目地址：[GitHub](https://github.com/wivaryn/wivaryn) · [AtomGit](https://atomgit.com/wivaryn/wivaryn) · [Gitee](https://gitee.com/wivaryn/wivaryn)
 
 | 平台 | WebView |
 |---|---|
@@ -53,14 +53,14 @@ Windows x64 的发布目录应只有一个 `MyWivarynApp.exe`；发布后双击�
 
 ## 示例
 
-示例源码位于 [`samples`](samples/)：
+示例源码位于 [`samples`](https://github.com/wivaryn/wivaryn/tree/main/samples)：
 
 | 示例 | 内容 |
 |---|---|
-| [Standalone](samples/Standalone/Program.cs) | Web 页面、音视频及 C# / JavaScript 消息通信 |
-| [TrayDemo](samples/TrayDemo/Program.cs) | Web 窗口、系统托盘、菜单和事件（关闭窗口后可从托盘菜单退出） |
-| [LocalApp](samples/LocalApp/Program.cs) | 本地 Web 应用与类型化命令（Windows） |
-| [CustomWindow](samples/CustomWindow/Program.cs) | 自定义标题栏、窗口控制及桌面客户端界面（Windows，仅界面演示） |
+| [Standalone](https://github.com/wivaryn/wivaryn/blob/main/samples/Standalone/Program.cs) | Web 页面、音视频及 C# / JavaScript 消息通信 |
+| [TrayDemo](https://github.com/wivaryn/wivaryn/blob/main/samples/TrayDemo/Program.cs) | Web 窗口、系统托盘、菜单和事件（关闭窗口后可从托盘菜单退出） |
+| [LocalApp](https://github.com/wivaryn/wivaryn/blob/main/samples/LocalApp/Program.cs) | 本地 Web 应用与类型化命令（Windows） |
+| [CustomWindow](https://github.com/wivaryn/wivaryn/blob/main/samples/CustomWindow/Program.cs) | 自定义标题栏、窗口控制及桌面客户端界面（Windows，仅界面演示） |
 
 示例项目通过 NuGet 包 `Wivaryn`（`0.1.0-preview`）引用库及原生桥接资产。新包发布后，不需要先在仓库中构建桥接库。
 
