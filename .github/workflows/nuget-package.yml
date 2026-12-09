@@ -1,0 +1,119 @@
+name: NuGet package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-native:
+    name: Build ${{ matrix.rid }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform: windows
+            rid: win-x64
+          - runner: ubuntu-24.04
+            platform: linux
+            rid: linux-x64
+          - runner: macos-14
+            platform: macos
+            rid: osx-x64
+            arch: x86_64
+          - runner: macos-14
+            platform: macos
+            rid: osx-arm64
+            arch: arm64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        if: matrix.platform == 'windows'
+        with:
+          dotnet-version: 10.0.400
+
+      - name: Install Linux native dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            cmake \
+            g++ \
+            pkg-config \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev
+
+      - name: Build Windows native bridge
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: .\scripts\build-native.ps1 -Architecture x64
+
+      - name: Build macOS native bridge
+        if: matrix.platform == 'macos'
+        run: |
+          cmake -S native -B "artifacts/build/${{ matrix.rid }}" \
+            -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }}" \
+            "-DWB_OUTPUT_DIR=$GITHUB_WORKSPACE/artifacts/native/${{ matrix.rid }}"
+          cmake --build "artifacts/build/${{ matrix.rid }}" --config Release
+
+      - name: Build Linux native bridge
+        if: matrix.platform == 'linux'
+        run: |
+          cmake -S native -B "artifacts/build/${{ matrix.rid }}" \
+            -DCMAKE_BUILD_TYPE=Release \
+            "-DWB_OUTPUT_DIR=$GITHUB_WORKSPACE/artifacts/native/${{ matrix.rid }}"
+          cmake --build "artifacts/build/${{ matrix.rid }}" --config Release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.rid }}
+          path: artifacts/native/
+          if-no-files-found: error
+          retention-days: 7
+
+  pack:
+    name: Pack and verify NuGet
+    runs-on: ubuntu-24.04
+    needs: build-native
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.400
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: artifacts/native
+          merge-multiple: true
+
+      - name: Pack NuGet package
+        run: dotnet pack src/Wivaryn/Wivaryn.csproj --configuration Release --output artifacts/packages
+
+      - name: Verify native assets in package
+        shell: bash
+        run: |
+          package="$(find artifacts/packages -maxdepth 1 -name 'Wivaryn.*.nupkg' -print -quit)"
+          test -n "$package"
+          entries="$(unzip -Z1 "$package")"
+          grep -Fxq 'lib/net8.0/Wivaryn.dll' <<< "$entries"
+          grep -Fxq 'buildTransitive/Wivaryn.targets' <<< "$entries"
+          grep -Fxq 'runtimes/win-x64/native/wivaryn_native.dll' <<< "$entries"
+          grep -Fxq 'runtimes/linux-x64/native/libwivaryn_native.so' <<< "$entries"
+          grep -Fxq 'runtimes/osx-x64/native/libwivaryn_native.dylib' <<< "$entries"
+          grep -Fxq 'runtimes/osx-arm64/native/libwivaryn_native.dylib' <<< "$entries"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wivaryn-nuget
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+          retention-days: 14
