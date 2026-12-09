@@ -2,12 +2,12 @@
   <PropertyGroup>
     <BrowserNativeRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</BrowserNativeRid>
     <BrowserNativeRid Condition="'$(BrowserNativeRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</BrowserNativeRid>
-    <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('win-'))">web_shell.dll</BrowserNativeLibraryName>
-    <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('osx-'))">libweb_shell.dylib</BrowserNativeLibraryName>
-    <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('linux-'))">libweb_shell.so</BrowserNativeLibraryName>
+    <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('win-'))">wivaryn_native.dll</BrowserNativeLibraryName>
+    <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('osx-'))">libwivaryn_native.dylib</BrowserNativeLibraryName>
+    <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('linux-'))">libwivaryn_native.so</BrowserNativeLibraryName>
   </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'WebView2Sdk'">
-    <None Include="$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\*" Link="%(Filename)%(Extension)"
+    <None Include="$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\$(BrowserNativeLibraryName)" Condition="Exists('$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\$(BrowserNativeLibraryName)')" Link="%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <Target Name="VerifyBrowserNativeAssets" BeforeTargets="ComputeFilesToPublish"
@@ -16,9 +16,9 @@
            Text="Missing native bridge for $(BrowserNativeRid). Run scripts/build-native for the target platform before publishing." />
   </Target>
   <Target Name="VerifyBrowserPackageAssets" BeforeTargets="GenerateNuspec"
-          Condition="'$(MSBuildProjectName)' == 'WebShell'">
+          Condition="'$(MSBuildProjectName)' == 'Wivaryn'">
     <ItemGroup>
-      <_BrowserNativeAssets Include="$(MSBuildThisFileDirectory)artifacts\native\**\*" />
+      <_BrowserNativeAssets Include="$(MSBuildThisFileDirectory)artifacts\native\**\wivaryn_native.dll;$(MSBuildThisFileDirectory)artifacts\native\**\libwivaryn_native.so;$(MSBuildThisFileDirectory)artifacts\native\**\libwivaryn_native.dylib" />
     </ItemGroup>
     <Error Condition="'@(_BrowserNativeAssets)' == ''"
            Text="No native bridges found. Build native assets before packing Core." />

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Wivaryn</AssemblyName>
+    <RootNamespace>Wivaryn</RootNamespace>
+    <PackageId>Wivaryn</PackageId>
+    <Description>NativeAOT-compatible system WebView hosting for console applications.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Wivaryn.Tests" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\docs\*.md" Pack="true" PackagePath="docs\" />
+    <None Include="..\..\artifacts\native\**\wivaryn_native.dll;..\..\artifacts\native\**\libwivaryn_native.so;..\..\artifacts\native\**\libwivaryn_native.dylib" Pack="true"
+          PackagePath="runtimes\%(RecursiveDir)native\%(Filename)%(Extension)" Visible="false" />
+    <None Include="buildTransitive\Wivaryn.targets" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="..\..\templates\wivaryn\**\*" Exclude="..\..\templates\wivaryn\WivarynDemo.csproj" Pack="true"
+          PackagePath="templates\wivaryn\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="$(BaseIntermediateOutputPath)wivaryn-template\WivarynDemo.csproj" Pack="true"
+          PackagePath="templates\wivaryn\" Visible="false" />
+  </ItemGroup>
+  <Target Name="PrepareWivarynTemplate" BeforeTargets="_GetPackageFiles">
+    <ReadLinesFromFile File="..\..\templates\wivaryn\WivarynDemo.csproj">
+      <Output TaskParameter="Lines" ItemName="_WivarynTemplateLines" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_WivarynVersionedTemplate Include="@(_WivarynTemplateLines->Replace('Version=&quot;0.1.0-preview&quot;', 'Version=&quot;$(PackageVersion)&quot;'))" />
+    </ItemGroup>
+    <MakeDir Directories="$(BaseIntermediateOutputPath)wivaryn-template" />
+    <WriteLinesToFile File="$(BaseIntermediateOutputPath)wivaryn-template\WivarynDemo.csproj"
+                      Lines="@(_WivarynVersionedTemplate)" Overwrite="true" />
+  </Target>
+</Project>

@@ -1,4 +1,4 @@
-using WebShell;
+using Wivaryn;
 
 internal static class Program
 {

@@ -1,0 +1,28 @@
+<Project>
+  <PropertyGroup Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'">
+    <WivarynEmbedNativeBridge Condition="'$(WivarynEmbedNativeBridge)' == ''">true</WivarynEmbedNativeBridge>
+  </PropertyGroup>
+
+  <Target Name="WivarynEmbedNativeBridge" BeforeTargets="AssignTargetPaths"
+          Condition="'$(PublishAot)' == 'true' And '$(WivarynEmbedNativeBridge)' == 'true' And '$(RuntimeIdentifier)' != '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe')">
+    <PropertyGroup>
+      <_WivarynNativeName Condition="$(RuntimeIdentifier.StartsWith('win-'))">wivaryn_native.dll</_WivarynNativeName>
+      <_WivarynNativeName Condition="$(RuntimeIdentifier.StartsWith('osx-'))">libwivaryn_native.dylib</_WivarynNativeName>
+      <_WivarynNativeName Condition="$(RuntimeIdentifier.StartsWith('linux-'))">libwivaryn_native.so</_WivarynNativeName>
+      <_WivarynNativePath>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'runtimes', '$(RuntimeIdentifier)', 'native', '$(_WivarynNativeName)'))</_WivarynNativePath>
+    </PropertyGroup>
+    <Error Condition="'$(_WivarynNativeName)' == '' Or !Exists('$(_WivarynNativePath)')"
+           Text="wivaryn does not include a native bridge for '$(RuntimeIdentifier)'. Build and package the bridge for that RID." />
+    <ItemGroup>
+      <EmbeddedResource Include="$(_WivarynNativePath)" LogicalName="Wivaryn.NativeBridge" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="WivarynRemovePublishedNativeBridge" AfterTargets="ComputeFilesToPublish"
+          Condition="'$(PublishAot)' == 'true' And '$(WivarynEmbedNativeBridge)' == 'true' And '$(_WivarynNativeName)' != ''">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+          Condition="'%(ResolvedFileToPublish.FullPath)' == '$(_WivarynNativePath)'" />
+    </ItemGroup>
+  </Target>
+</Project>
