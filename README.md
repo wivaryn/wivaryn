@@ -1,6 +1,6 @@
 <img src="https://raw.githubusercontent.com/wivaryn/wivaryn/main/Logo.png" alt="Wivaryn logo" width="160">
 
-# [Wivaryn](https://wivaryn.github.io/)
+# [Wivaryn](https://wivaryn.github.io/wivaryn/)
 
 [![NuGet downloads](https://img.shields.io/nuget/dt/wivaryn?label=NuGet%20downloads)](https://www.nuget.org/packages/wivaryn)
 
@@ -8,7 +8,7 @@
 
 项目地址：[GitHub](https://github.com/wivaryn/wivaryn) · [AtomGit](https://atomgit.com/wivaryn/wivaryn) · [Gitee](https://gitee.com/wivaryn/wivaryn)
 
-详细使用教程：[Wivaryn 文档](https://wivaryn.github.io/)
+详细使用教程：[Wivaryn 文档](https://wivaryn.github.io/wivaryn/)
 
 本地预览文档需要 Python：
 
