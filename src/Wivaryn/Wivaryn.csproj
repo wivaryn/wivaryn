@@ -24,7 +24,7 @@
       <Output TaskParameter="Lines" ItemName="_WivarynTemplateLines" />
     </ReadLinesFromFile>
     <ItemGroup>
-      <_WivarynVersionedTemplate Include="@(_WivarynTemplateLines->Replace('Version=&quot;0.1.0-preview&quot;', 'Version=&quot;$(PackageVersion)&quot;'))" />
+      <_WivarynVersionedTemplate Include="@(_WivarynTemplateLines->Replace('Version=&quot;0.1.0-preview1&quot;', 'Version=&quot;$(PackageVersion)&quot;'))" />
     </ItemGroup>
     <MakeDir Directories="$(BaseIntermediateOutputPath)wivaryn-template" />
     <WriteLinesToFile File="$(BaseIntermediateOutputPath)wivaryn-template\WivarynDemo.csproj"

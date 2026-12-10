@@ -10,7 +10,7 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Wivaryn" Version="0.1.0-preview" />
+    <PackageReference Include="Wivaryn" Version="0.1.0-preview1" />
     <EmbeddedResource Include="wwwroot\index.html" LogicalName="WivarynDemo.IndexHtml" />
     <EmbeddedResource Include="wwwroot\logo.png" LogicalName="WivarynDemo.Logo" />
   </ItemGroup>
