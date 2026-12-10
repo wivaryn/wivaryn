@@ -72,8 +72,8 @@ public sealed unsafe partial class BrowserView : IDisposable
 
         _embedded = embedded;
         NativeMethods.EnsureInitialized();
-        if (NativeMethods.AbiVersion() != 4)
-            throw new InvalidOperationException("Incompatible native bridge. Rebuild the native library.");
+        if (NativeMethods.AbiVersion() != 5)
+            throw new InvalidOperationException("Incompatible native bridge ABI. Rebuild the native library.");
         if (options.CenterOnCursorScreen && (NativeMethods.Features() & 4) == 0)
             throw new PlatformNotSupportedException("Startup centering requires an updated native bridge. Rebuild the native library.");
         if (options.LinuxApplicationId is not null && (NativeMethods.Features() & 32) == 0)
@@ -94,6 +94,7 @@ public sealed unsafe partial class BrowserView : IDisposable
                     options.UserDataDirectory, &OnNativeEvent, GCHandle.ToIntPtr(_context));
             if (_native == 0)
                 throw NativeMethods.Error();
+            Check(NativeMethods.SetOpenExternalLinks(_native, options.OpenExternalLinksInBrowser ? 1 : 0));
             if (options.UseCustomTitleBar)
             {
                 VerifyWindowSupport();

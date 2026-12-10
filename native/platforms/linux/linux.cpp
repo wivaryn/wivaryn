@@ -21,6 +21,7 @@ struct Browser {
     bool open = true;
     bool failed_navigation = false;
     bool default_context_menu = true;
+    bool open_external_links = false;
     bool embedded = false;
     bool notify_close = false;
 
@@ -34,6 +35,22 @@ struct Browser {
 };
 using Owner = std::shared_ptr<Browser>;
 Browser& browser(void* value) { return **static_cast<Owner*>(value); }
+
+bool is_http_uri(const char* uri) {
+    gchar* scheme = g_uri_parse_scheme(uri);
+    const bool is_http = scheme &&
+        (g_ascii_strcasecmp(scheme, "http") == 0 || g_ascii_strcasecmp(scheme, "https") == 0);
+    g_free(scheme);
+    return is_http;
+}
+
+void open_external_uri(Browser* state, const char* uri) {
+    GError* error = nullptr;
+    if (!g_app_info_launch_default_for_uri(uri, nullptr, &error)) {
+        state->emit(3, error ? error->message : "Could not open link in the system browser.");
+        if (error) g_error_free(error);
+    }
+}
 
 void script_finished(GObject* source, GAsyncResult* result, gpointer data) {
     std::unique_ptr<Owner> owner(static_cast<Owner*>(data));
@@ -114,6 +131,34 @@ static void* create_browser(void* parent, const char* application_id, const char
     g_signal_connect(state->view, "context-menu",
         G_CALLBACK(+[](WebKitWebView*, WebKitContextMenu*, GdkEvent*, WebKitHitTestResult*, gpointer data) -> gboolean {
             return !static_cast<Browser*>(data)->default_context_menu;
+        }), state.get());
+    g_signal_connect(state->view, "decide-policy",
+        G_CALLBACK(+[](WebKitWebView*, WebKitPolicyDecision* decision, WebKitPolicyDecisionType type,
+            gpointer data) -> gboolean {
+            auto* state = static_cast<Browser*>(data);
+            if (!state->open_external_links || type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION)
+                return FALSE;
+            auto* action = webkit_navigation_policy_decision_get_navigation_action(
+                WEBKIT_NAVIGATION_POLICY_DECISION(decision));
+            if (webkit_navigation_action_get_navigation_type(action) != WEBKIT_NAVIGATION_TYPE_LINK_CLICKED)
+                return FALSE;
+            auto* request = webkit_navigation_action_get_request(action);
+            const char* uri = webkit_uri_request_get_uri(request);
+            if (!uri || !is_http_uri(uri)) return FALSE;
+            open_external_uri(state, uri);
+            webkit_policy_decision_ignore(decision);
+            return TRUE;
+        }), state.get());
+    g_signal_connect(state->view, "create",
+        G_CALLBACK(+[](WebKitWebView*, WebKitNavigationAction* action, gpointer data) -> WebKitWebView* {
+            auto* state = static_cast<Browser*>(data);
+            if (!state->open_external_links ||
+                webkit_navigation_action_get_navigation_type(action) != WEBKIT_NAVIGATION_TYPE_LINK_CLICKED)
+                return nullptr;
+            auto* request = webkit_navigation_action_get_request(action);
+            const char* uri = webkit_uri_request_get_uri(request);
+            if (uri && is_http_uri(uri)) open_external_uri(state, uri);
+            return nullptr;
         }), state.get());
     webkit_settings_set_enable_developer_extras(webkit_web_view_get_settings(state->view), developer_tools != 0);
     state->window = parent ? gtk_plug_new(static_cast<Window>(reinterpret_cast<uintptr_t>(parent)))
@@ -229,6 +274,14 @@ WB_EXPORT int WB_CALL wb_navigate(void* value, const char* content, int is_html)
     if (!state.open) return fail("The browser is closed.");
     if (is_html) webkit_web_view_load_html(state.view, content, "about:blank");
     else webkit_web_view_load_uri(state.view, content);
+    return 1;
+}
+
+WB_EXPORT int WB_CALL wb_set_open_external_links(void* value, int enabled) {
+    auto& state = browser(value);
+    if (!state.open) return fail("The browser is closed.");
+    if (enabled != 0 && enabled != 1) return fail("Invalid external link option.");
+    state.open_external_links = enabled != 0;
     return 1;
 }
 

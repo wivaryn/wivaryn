@@ -138,6 +138,10 @@ internal static unsafe partial class NativeMethods
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial int Navigate(nint browser, string content, int isHtml);
 
+    [LibraryImport(Library, EntryPoint = "wb_set_open_external_links")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial int SetOpenExternalLinks(nint browser, int enabled);
+
     [LibraryImport(Library, EntryPoint = "wb_execute", StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial int Execute(nint browser, string script);

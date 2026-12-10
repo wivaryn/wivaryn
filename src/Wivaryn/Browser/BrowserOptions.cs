@@ -7,6 +7,8 @@ public sealed class BrowserOptions
     public int Height { get; init; } = 768;
     public bool EnableDeveloperTools { get; init; }
     public bool EnableDefaultContextMenu { get; init; } = true;
+    /// <summary>Opens user-activated HTTP(S) links in the system browser instead of this WebView.</summary>
+    public bool OpenExternalLinksInBrowser { get; init; } = true;
     /// <summary>Lets a standalone Windows page draw its title bar while retaining the native resize frame.</summary>
     public bool UseCustomTitleBar { get; init; }
 

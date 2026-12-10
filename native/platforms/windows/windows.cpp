@@ -4,6 +4,7 @@
 #include "selection_script.h"
 #include "windows_dpi.h"
 #include <windows.h>
+#include <shellapi.h>
 #include <dwmapi.h>
 #include <wrl.h>
 #include <WebView2.h>
@@ -26,6 +27,7 @@ struct Browser {
     bool ready = false;
     bool developer_tools = false;
     bool default_context_menu = true;
+    bool open_external_links = false;
     bool has_navigation = false;
     bool html = false;
     std::wstring pending;
@@ -120,6 +122,19 @@ struct Browser {
 
 using Owner = std::shared_ptr<Browser>;
 Browser& browser(void* value) { return **static_cast<Owner*>(value); }
+
+bool is_http_url(const std::wstring& uri) {
+    return (uri.size() >= 7 && CompareStringOrdinal(uri.c_str(), 7, L"http://", -1, TRUE) == CSTR_EQUAL) ||
+        (uri.size() >= 8 && CompareStringOrdinal(uri.c_str(), 8, L"https://", -1, TRUE) == CSTR_EQUAL);
+}
+
+void open_external_url(const Owner& state, const std::wstring& uri) {
+    const auto result = reinterpret_cast<INT_PTR>(
+        ShellExecuteW(nullptr, L"open", uri.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+    if (result <= 32)
+        state->emit(3, "Could not open link in the system browser (ShellExecute error "
+            + std::to_string(result) + ").");
+}
 
 int cursor_centered_bounds(int width, int height, RECT& bounds) {
     POINT cursor{};
@@ -246,6 +261,53 @@ void initialize_controller(const Owner& state, ICoreWebView2Controller* controll
     if (FAILED(hr)) { state->emit(3, hresult("Configure default context menu", hr)); return; }
 
     std::weak_ptr<Browser> weak = state;
+    EventRegistrationToken token{};
+    if (!state->app) {
+        hr = state->view->add_NavigationStarting(
+            Callback<ICoreWebView2NavigationStartingEventHandler>(
+                [weak](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
+                    if (auto state = weak.lock(); state && state->alive && state->open_external_links) {
+                        BOOL user_initiated = FALSE;
+                        LPWSTR uri = nullptr;
+                        if (SUCCEEDED(args->get_IsUserInitiated(&user_initiated)) && user_initiated &&
+                            SUCCEEDED(args->get_Uri(&uri)) && uri) {
+                            const std::wstring destination(uri);
+                            if (is_http_url(destination)) {
+                                const HRESULT canceled = args->put_Cancel(TRUE);
+                                if (FAILED(canceled))
+                                    state->emit(3, hresult("Cancel in-WebView navigation", canceled));
+                                else
+                                    open_external_url(state, destination);
+                            }
+                        }
+                        CoTaskMemFree(uri);
+                    }
+                    return S_OK;
+                }).Get(), &token);
+        if (FAILED(hr)) { state->emit(3, hresult("Register external link handler", hr)); return; }
+        hr = state->view->add_NewWindowRequested(
+            Callback<ICoreWebView2NewWindowRequestedEventHandler>(
+                [weak](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
+                    if (auto state = weak.lock(); state && state->alive && state->open_external_links) {
+                        BOOL user_initiated = FALSE;
+                        LPWSTR uri = nullptr;
+                        if (SUCCEEDED(args->get_IsUserInitiated(&user_initiated)) && user_initiated &&
+                            SUCCEEDED(args->get_Uri(&uri)) && uri) {
+                            const std::wstring destination(uri);
+                            if (is_http_url(destination)) {
+                                const HRESULT handled = args->put_Handled(TRUE);
+                                if (FAILED(handled))
+                                    state->emit(3, hresult("Handle external popup", handled));
+                                else
+                                    open_external_url(state, destination);
+                            }
+                        }
+                        CoTaskMemFree(uri);
+                    }
+                    return S_OK;
+                }).Get(), &token);
+        if (FAILED(hr)) { state->emit(3, hresult("Register external popup handler", hr)); return; }
+    }
     if (state->app) {
         state->app->environment = state->environment;
         state->app->emit = [weak](int kind, const std::string& text) {
@@ -258,7 +320,6 @@ void initialize_controller(const Owner& state, ICoreWebView2Controller* controll
         hr = settings->put_AreDefaultScriptDialogsEnabled(FALSE);
         if (FAILED(hr)) { state->emit(3, hresult("Disable script dialogs", hr)); return; }
     }
-    EventRegistrationToken token{};
     hr = state->view->add_WebMessageReceived(
         Callback<ICoreWebView2WebMessageReceivedEventHandler>(
             [weak](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
@@ -448,6 +509,14 @@ WB_EXPORT int WB_CALL wb_navigate(void* value, const char* content, int is_html)
     if (!state.ready) return 1;
     const HRESULT hr = state.navigate();
     return SUCCEEDED(hr) ? 1 : fail(hresult("Navigate", hr));
+}
+
+WB_EXPORT int WB_CALL wb_set_open_external_links(void* value, int enabled) {
+    auto& state = browser(value);
+    if (!state.window) return fail("The browser is closed.");
+    if (enabled != 0 && enabled != 1) return fail("Invalid external link option.");
+    state.open_external_links = enabled != 0;
+    return 1;
 }
 
 WB_EXPORT int WB_CALL wb_features() { return 15; }

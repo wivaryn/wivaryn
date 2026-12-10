@@ -26,6 +26,7 @@ struct Browser {
     void* context;
     bool alive = true;
     bool open = true;
+    bool open_external_links = false;
     void emit(int kind, const char* text = "") const {
         if (alive) callback(context, kind, text);
     }
@@ -46,6 +47,23 @@ struct Browser {
 }
 - (void)webView:(WKWebView*)webView didFailProvisionalNavigation:(WKNavigation*)navigation withError:(NSError*)error {
     if (self.owner) self.owner->emit(3, error.localizedDescription.UTF8String);
+}
+- (void)webView:(WKWebView*)webView decidePolicyForNavigationAction:(WKNavigationAction*)navigationAction
+    decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+    Browser* owner = self.owner;
+    NSURL* url = navigationAction.request.URL;
+    NSString* scheme = url.scheme;
+    BOOL externalLink = owner && owner->open_external_links &&
+        navigationAction.navigationType == WKNavigationTypeLinkActivated &&
+        ([scheme caseInsensitiveCompare:@"http"] == NSOrderedSame ||
+         [scheme caseInsensitiveCompare:@"https"] == NSOrderedSame);
+    if (externalLink) {
+        if (![[NSWorkspace sharedWorkspace] openURL:url])
+            owner->emit(3, "Could not open link in the system browser.");
+        decisionHandler(WKNavigationActionPolicyCancel);
+        return;
+    }
+    decisionHandler(WKNavigationActionPolicyAllow);
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView*)webView {
     if (self.owner) self.owner->emit(8, "The WKWebView content process terminated.");
@@ -132,6 +150,14 @@ WB_EXPORT int WB_CALL wb_navigate(void* value, const char* content, int is_html)
         }
         return 1;
     }
+}
+
+WB_EXPORT int WB_CALL wb_set_open_external_links(void* value, int enabled) {
+    auto& state = browser(value);
+    if (!state.open) return fail("The browser is closed.");
+    if (enabled != 0 && enabled != 1) return fail("Invalid external link option.");
+    state.open_external_links = enabled != 0;
+    return 1;
 }
 
 WB_EXPORT int WB_CALL wb_execute(void* value, const char* script) {

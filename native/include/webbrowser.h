@@ -10,7 +10,7 @@
 
 using wb_callback = void (WB_CALL *)(void* context, int kind, const char* text);
 
-// ABI 4: all strings UTF-8, all calls and callbacks on the creating UI thread.
+// ABI 5: all strings UTF-8, all calls and callbacks on the creating UI thread.
 // Events: 1 navigation completed, 2 string message, 3 error, 4 closed.
 // Application events: 5 authorized request, 6 document invalidated (epoch), 7 policy denied, 8 process failed.
 // Window events (Windows feature bit 2): 9 cancellable close request, 10 window state changed.
@@ -22,6 +22,7 @@ WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, in
     wb_callback callback, void* context);
 WB_EXPORT void* WB_CALL wb_handle(void* browser);
 WB_EXPORT int WB_CALL wb_navigate(void* browser, const char* content, int is_html);
+WB_EXPORT int WB_CALL wb_set_open_external_links(void* browser, int enabled);
 WB_EXPORT int WB_CALL wb_execute(void* browser, const char* script);
 WB_EXPORT int WB_CALL wb_poll(void* browser, int wait);
 WB_EXPORT int WB_CALL wb_is_open(void* browser);

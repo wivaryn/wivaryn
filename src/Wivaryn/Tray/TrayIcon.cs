@@ -59,8 +59,8 @@ public sealed unsafe class TrayIcon : IDisposable
         if (OperatingSystem.IsWindows() && Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
             throw new InvalidOperationException("Create the tray on an STA thread. Use [STAThread] on Main.");
         NativeMethods.EnsureInitialized();
-        if (NativeMethods.AbiVersion() != 4)
-            throw new InvalidOperationException("The tray requires native bridge ABI 4. Rebuild the native library.");
+        if (NativeMethods.AbiVersion() != 5)
+            throw new InvalidOperationException("The tray requires native bridge ABI 5. Rebuild the native library.");
         _context = GCHandle.Alloc(_callbacks);
         try
         {
