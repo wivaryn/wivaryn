@@ -1,0 +1,52 @@
+site_name: Wivaryn 使用文档
+site_url: https://wivaryn.github.io/
+site_description: 使用 Wivaryn 构建跨平台 .NET Web 桌面应用
+repo_url: https://github.com/wivaryn/wivaryn
+repo_name: wivaryn/wivaryn
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+theme:
+  name: material
+  language: zh
+  logo: images/logo.png
+  favicon: images/logo.png
+  icon:
+    repo: fontawesome/brands/github
+  font: false
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: 切换到深色模式
+    - scheme: slate
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: 切换到浅色模式
+extra_css:
+  - stylesheets/extra.css
+nav:
+  - 首页: index.md
+  - 快速开始: getting-started.md
+  - 浏览器窗口与消息通信: browser.md
+  - 窗口大小与自定义标题栏: window.md
+  - 本地 Web 应用与命令: local-app.md
+  - 托盘、发布与平台说明: deployment.md
+strict: true
+markdown_extensions:
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.superfences
+  - toc:
+      permalink: true
