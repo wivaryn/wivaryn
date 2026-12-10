@@ -34,19 +34,27 @@ python3 -m mkdocs serve
 
 ## 安装模板
 
-安装预览版模板并创建默认的 .NET 8 项目：
+安装最新模板（包含预览版）并创建默认的 .NET 8 项目：
 
 ```powershell
-dotnet new install Wivaryn::0.1.0-preview
+dotnet new install 'Wivaryn::*-*'
 dotnet new wivaryn -n MyWivarynApp -o .\MyWivarynApp
 ```
 
 Linux 和 macOS 使用 bash/zsh 时，命令如下：
 
 ```bash
-dotnet new install Wivaryn::0.1.0-preview
+dotnet new install 'Wivaryn::*-*'
 dotnet new wivaryn -n MyWivarynApp -o ./MyWivarynApp
 ```
+
+已有项目可以在项目目录中添加或更新到最新兼容版本（包含预览版）：
+
+```powershell
+dotnet add package Wivaryn --prerelease
+```
+
+该命令会将选中的版本写入项目文件；后续更新需要重新运行命令。
 
 模板默认目标框架为 .NET 8。要使用 .NET 9、10 或 11，创建时用 `--framework` 选择，并安装相应版本的 .NET SDK：
 
@@ -147,7 +155,7 @@ using var browser = new BrowserView(new BrowserOptions
 
 ![CustomWindow 示例截图](https://raw.githubusercontent.com/wivaryn/wivaryn/main/docs/images/CustomWindow.png)
 
-示例项目通过 NuGet 包 `Wivaryn`（`0.1.0-preview`）引用库及原生桥接资产。新包发布后，不需要先在仓库中构建桥接库。
+示例项目通过 NuGet 包 `Wivaryn` 引用库及原生桥接资产，具体版本以项目文件为准。新包发布后，不需要先在仓库中构建桥接库。
 
 然后运行示例：
 
