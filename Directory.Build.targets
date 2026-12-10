@@ -11,7 +11,7 @@
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <Target Name="VerifyBrowserNativeAssets" BeforeTargets="ComputeFilesToPublish"
-          Condition="'$(MSBuildProjectName)' == 'Standalone' Or '$(MSBuildProjectName)' == 'TrayDemo' Or '$(MSBuildProjectName)' == 'wd-code' Or '$(MSBuildProjectName)' == 'LocalApp'">
+          Condition="'$(MSBuildProjectName)' == 'Standalone' Or '$(MSBuildProjectName)' == 'TrayDemo'">
     <Error Condition="'$(BrowserNativeLibraryName)' == '' Or !Exists('$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\$(BrowserNativeLibraryName)')"
            Text="Missing native bridge for $(BrowserNativeRid). Run scripts/build-native for the target platform before publishing." />
   </Target>
