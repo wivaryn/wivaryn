@@ -15,10 +15,10 @@ Windows 上创建 WebView 的线程必须是 STA 线程；模板已在 `Main` �
 
 ## 2. 安装模板并创建项目
 
-以下命令使用仓库当前文档对应的预览版 `0.1.0-preview`：
+以下命令安装最新模板包，包括预览版：
 
 ```powershell
-dotnet new install Wivaryn::0.1.0-preview
+dotnet new install 'Wivaryn::*-*'
 dotnet new wivaryn -n MyWivarynApp -o .\MyWivarynApp
 ```
 
@@ -33,9 +33,17 @@ dotnet new wivaryn -n MyWivarynApp -o .\MyWivarynApp --framework net11.0
 Linux 和 macOS 的 bash/zsh 命令使用正斜杠路径：
 
 ```bash
-dotnet new install Wivaryn::0.1.0-preview
+dotnet new install 'Wivaryn::*-*'
 dotnet new wivaryn -n MyWivarynApp -o ./MyWivarynApp --framework net10.0
 ```
+
+已有项目可在项目目录中添加或更新到最新兼容版本（包含预览版）：
+
+```powershell
+dotnet add package Wivaryn --prerelease
+```
+
+命令会将选中的版本写入项目文件；后续更新需要重新运行命令。
 
 进入项目目录并启动：
 
@@ -80,7 +88,7 @@ dotnet run --project .\samples\CustomWindow\CustomWindow.csproj
 
 ```powershell
 dotnet new list wivaryn
-dotnet new install Wivaryn::0.1.0-preview
+dotnet new install 'Wivaryn::*-*'
 ```
 
 ### 找不到 .NET SDK
