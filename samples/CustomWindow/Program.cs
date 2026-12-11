@@ -23,6 +23,7 @@ internal static class Program
                 Height = 780,
                 UseCustomTitleBar = true,
                 CenterOnCursorScreen = true,
+                EnableDeveloperTools = true,
                 EnableDefaultContextMenu = false
             });
             view.SetWindowTheme(false, 0xF7F8FA);
