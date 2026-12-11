@@ -1,6 +1,7 @@
-<img src="https://raw.githubusercontent.com/wivaryn/wivaryn/main/Logo.png" alt="Wivaryn logo" width="160">
-
-# [Wivaryn](https://wivaryn.github.io/wivaryn/)
+<div align="center">
+  <img src="https://raw.githubusercontent.com/wivaryn/wivaryn/main/Logo.png" alt="Wivaryn logo" width="160">
+  <h1><a href="https://wivaryn.github.io/wivaryn/">Wivaryn</a></h1>
+</div>
 
 [![NuGet downloads](https://img.shields.io/nuget/dt/wivaryn?label=NuGet%20downloads)](https://www.nuget.org/packages/wivaryn)
 
