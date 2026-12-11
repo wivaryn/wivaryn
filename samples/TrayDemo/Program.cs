@@ -7,7 +7,12 @@ internal static class Program
     {
         try
         {
-            using var browser = new BrowserView(new BrowserOptions { Title = "NativeAOT tray demo" });
+            using var browser = new BrowserView(new BrowserOptions
+            {
+                Title = "NativeAOT tray demo",
+                EnableDeveloperTools = true,
+                EnableDefaultContextMenu = false
+            });
             browser.Error += (_, error) => throw new InvalidOperationException(error);
             browser.NavigateToHtml("""
                 <!doctype html>
