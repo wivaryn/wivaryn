@@ -71,9 +71,18 @@ public sealed unsafe partial class BrowserView : IDisposable
             throw new InvalidOperationException("Create the WebView on an STA thread. Use [STAThread] on Main.");
 
         _embedded = embedded;
-        NativeMethods.EnsureInitialized();
-        if (NativeMethods.AbiVersion() != 5)
-            throw new InvalidOperationException("Incompatible native bridge ABI. Rebuild the native library.");
+        try
+        {
+            NativeMethods.EnsureInitialized();
+            if (NativeMethods.AbiVersion() != 5)
+                throw new InvalidOperationException("Incompatible native bridge ABI. Rebuild the native library.");
+        }
+        catch (Exception exception) when (exception is DllNotFoundException
+            or EntryPointNotFoundException or BadImageFormatException or InvalidOperationException)
+        {
+            NativeMessageBox.ShowStartupFailure(exception.Message);
+            throw;
+        }
         if (options.CenterOnCursorScreen && (NativeMethods.Features() & 4) == 0)
             throw new PlatformNotSupportedException("Startup centering requires an updated native bridge. Rebuild the native library.");
         if (options.LinuxApplicationId is not null && (NativeMethods.Features() & 32) == 0)
@@ -101,8 +110,10 @@ public sealed unsafe partial class BrowserView : IDisposable
                 Check(NativeMethods.WindowSetChrome(_native, 1));
             }
         }
-        catch
+        catch (Exception exception)
         {
+            if (_native == 0)
+                NativeMessageBox.ShowStartupFailure(exception.Message);
             if (_native != 0)
             {
                 NativeMethods.Destroy(_native);
@@ -263,6 +274,9 @@ public sealed unsafe partial class BrowserView : IDisposable
                         MessageReceived?.Invoke(this, message);
                         break;
                     case 3:
+                    case 11:
+                        if (notification.Kind == 11)
+                            NativeMessageBox.ShowStartupFailure(notification.Text);
                         if (Error is { } handler)
                             handler(this, notification.Text);
                         else
