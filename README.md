@@ -8,23 +8,9 @@
 
 项目地址：[GitHub](https://github.com/wivaryn/wivaryn) · [AtomGit](https://atomgit.com/wivaryn/wivaryn) · [Gitee](https://gitee.com/wivaryn/wivaryn)
 
+相关项目：[WPFDevelopers（Windows 客户端开发）](https://github.com/WPFDevelopersOrg/WPFDevelopers) · [WPFDevelopers.Avalonia（跨平台原生开发）](https://github.com/WPFDevelopersOrg/WPFDevelopers.Avalonia)
+
 详细使用教程：[Wivaryn 文档](https://wivaryn.github.io/wivaryn/)
-
-本地预览文档需要 Python：
-
-```powershell
-python -m pip install -r requirements-docs.txt
-python -m mkdocs serve
-```
-
-然后打开 `http://127.0.0.1:8000/`。保存 Markdown 文件后，浏览器会自动刷新。
-
-macOS/Linux：
-
-```bash
-python3 -m pip install -r requirements-docs.txt
-python3 -m mkdocs serve
-```
 
 | 平台 | WebView |
 |---|---|
@@ -88,29 +74,37 @@ dotnet run -- --smoke-test
 dotnet build -c Release
 ```
 
-`build` 是常规编译，不会生成单文件。要发布 NativeAOT 单文件：
+`build` 是常规编译，不会生成单文件。模板已启用 NativeAOT；在对应目标操作系统上执行下列命令，按目标架构选择 RID。每条命令发布一个可执行文件。
 
 ```powershell
-dotnet publish .\MyWivarynApp.csproj -c Release -o .\publish
-Get-ChildItem .\publish -File
-Start-Process .\publish\MyWivarynApp.exe
+# Windows x64
+dotnet publish .\MyWivarynApp.csproj -c Release -r win-x64 -o .\publish\win-x64
 ```
-
-Windows x64 的发布目录应只有一个 `MyWivarynApp.exe`；发布后双击运行即可打开 Web 应用。目标机必须有 Microsoft Edge WebView2 Runtime；若未安装，请从[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)下载并安装。
-
-在 Linux/macOS 上，指定目标 RID 发布并运行生成的可执行文件。请按目标机器选择 RID；macOS 支持 `osx-arm64`（Apple Silicon）和 `osx-x64`（Intel）。
 
 ```bash
 # Linux x64
-dotnet publish ./MyWivarynApp.csproj -c Release -r linux-x64 -o ./publish
-./publish/MyWivarynApp
+dotnet publish ./MyWivarynApp.csproj -c Release -r linux-x64 -o ./publish/linux-x64
+
+# Linux ARM64
+dotnet publish ./MyWivarynApp.csproj -c Release -r linux-arm64 -o ./publish/linux-arm64
 
 # macOS Apple Silicon
-dotnet publish ./MyWivarynApp.csproj -c Release -r osx-arm64 -o ./publish
-./publish/MyWivarynApp
+dotnet publish ./MyWivarynApp.csproj -c Release -r osx-arm64 -o ./publish/osx-arm64
+
+# macOS Intel
+dotnet publish ./MyWivarynApp.csproj -c Release -r osx-x64 -o ./publish/osx-x64
 ```
 
-Linux ARM64 用户将 `linux-x64` 替换为 `linux-arm64`，macOS Intel 用户将 `osx-arm64` 替换为 `osx-x64`。macOS 使用系统自带的 WKWebView，无需额外安装；Linux 运行前需安装 WebKitGTK 4.1，使用系统托盘时还需要 AppIndicator 运行时。
+Windows 目标机必须有 Microsoft Edge WebView2 Runtime；macOS 使用系统自带的 WKWebView，无需额外安装；Linux 运行前需安装 WebKitGTK 4.1，使用系统托盘时还需要 AppIndicator 运行时。
+
+跨平台原生消息框由 `NativeMessageBox` 提供。浏览器后端无法初始化时，框架会自动显示错误提示；Linux 桌面提示依赖 `zenity` 或 `kdialog`，无可用图形提示工具时错误会写入标准错误输出。
+
+```csharp
+NativeMessageBox.Show(
+    "操作无法完成。",
+    "提示",
+    NativeMessageBoxIcon.Warning);
+```
 
 ## 外部链接
 
@@ -120,7 +114,8 @@ Linux ARM64 用户将 `linux-x64` 替换为 `linux-arm64`，macOS Intel 用户�
 using var browser = new BrowserView(new BrowserOptions
 {
     Title = "My app",
-    OpenExternalLinksInBrowser = false
+    OpenExternalLinksInBrowser = false,
+    EnableDefaultContextMenu = false
 });
 ```
 
@@ -129,6 +124,8 @@ using var browser = new BrowserView(new BrowserOptions
 ## 示例
 
 示例源码位于 [`samples`](https://github.com/wivaryn/wivaryn/tree/main/samples)，模板项目位于 [`templates/wivaryn`](https://github.com/wivaryn/wivaryn/tree/main/templates/wivaryn)：
+
+示例和模板默认启用开发者工具，macOS 运行时需要 13.3 或更高版本。生产应用建议关闭此选项；各平台的打开方式见[开发者工具文档](https://wivaryn.github.io/wivaryn/browser/#developer-tools)。
 
 | 示例 | 内容 |
 |---|---|
