@@ -5,7 +5,11 @@
 `TrayIcon` 可创建托盘图标、工具提示和原生菜单。托盘图标与浏览器窗口是独立资源，因此关闭窗口后可以继续在托盘运行；用户应有明确的退出菜单。
 
 ```csharp
-using var browser = new BrowserView(new BrowserOptions { Title = "My app" });
+using var browser = new BrowserView(new BrowserOptions
+{
+    Title = "My app",
+    EnableDefaultContextMenu = false
+});
 using var tray = new TrayIcon(new TrayOptions { ToolTip = "My app" });
 
 var quit = new TrayMenuItem("退出");
@@ -21,6 +25,8 @@ BrowserApplication.Run();
 ```
 
 托盘功能支持 Windows、macOS 和 Linux，但 Linux 需要桌面环境提供 AppIndicator 运行时。`TrayIcon` 操作与菜单更新应在创建该对象的 UI 线程进行。托盘双击事件目前仅 Windows 支持。
+
+TrayDemo 在 Windows 调用 `browser.SetWindowTheme(dark: true, backgroundRgb: 0x1E1F1D)` 和 `tray.SetMenuTheme(dark: true)` 使用深色窗口和菜单；菜单也可传入 `false` 使用浅色主题。子菜单箭头仍由系统绘制，浅色主题的选中项使用深色背景以提高箭头对比度。这些主题 API 仅支持 Windows；macOS 和 Linux 使用系统原生窗口和菜单。
 
 更多菜单、勾选项和关闭窗口后留驻托盘的示例见 [TrayDemo](https://github.com/wivaryn/wivaryn/blob/main/samples/TrayDemo/Program.cs)。
 
@@ -87,11 +93,15 @@ Linux ARM64 使用 `linux-arm64`，macOS Intel 使用 `osx-x64`。RID 必须与�
 
 ### Windows 提示 WebView2 Runtime 缺失
 
-从[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)下载并安装 Microsoft Edge WebView2 Runtime，然后重新启动应用。NativeAOT 不会把 WebView2 Runtime 一起打包进程序。
+浏览器初始化失败时，Wivaryn 框架会显示系统提示框。请从[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)下载并安装 Microsoft Edge WebView2 Runtime，然后重新启动应用。NativeAOT 不会把 WebView2 Runtime 一起打包进程序。
+
+### macOS 无法创建 WKWebView
+
+macOS 使用系统自带的 WKWebView，无需单独安装浏览器运行时。若系统 WebView 创建失败，Wivaryn 会尝试显示系统提示框；请检查 macOS 版本及系统组件状态。
 
 ### Linux 无法创建 WebView
 
-确认系统安装了 WebKitGTK 4.1 运行时，并使用支持的 Linux x64 环境。托盘初始化失败时，另外检查 AppIndicator 运行时和桌面 shell 支持情况。
+确认系统安装了 WebKitGTK 4.1 运行时，并使用支持的 Linux x64 环境。Wivaryn 会尝试通过 `zenity` 或 `kdialog` 显示系统提示框；若两者均不可用，错误会写入标准错误输出。托盘初始化失败时，另外检查 AppIndicator 运行时和桌面 shell 支持情况。
 
 ### `PlatformNotSupportedException`
 

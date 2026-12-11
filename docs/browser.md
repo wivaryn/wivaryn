@@ -17,7 +17,8 @@ internal static class Program
             Title = "My Web App",
             Width = 1200,
             Height = 800,
-            EnableDeveloperTools = true
+            EnableDeveloperTools = true,
+            EnableDefaultContextMenu = false
         });
 
         browser.Navigate("https://example.com");
@@ -38,6 +39,29 @@ Windows 程序入口需要 `[STAThread]`。`Run()` 在创建 `BrowserView` 的�
 | `EnableDefaultContextMenu` | `true` | 是否启用默认右键菜单 |
 | `OpenExternalLinksInBrowser` | `true` | 用户点击的 HTTP/HTTPS 链接是否交给系统默认浏览器 |
 | `UserDataDirectory` | 每用户本地目录 | WebView 用户数据目录；Windows WebView2 需要可写 |
+
+### 原生消息框
+
+`NativeMessageBox.Show(message, title, icon)` 可在 Windows、macOS 和 Linux 显示平台原生模态提示框。该静态 API 不依赖已创建的 `BrowserView`，调用会阻塞到用户关闭提示框。Linux 桌面环境需要 `zenity` 或 `kdialog`；如果没有可用提示工具，错误会写入标准错误输出。
+
+```csharp
+NativeMessageBox.Show(
+    "浏览器组件暂时不可用。",
+    "启动失败",
+    NativeMessageBoxIcon.Error);
+```
+
+Wivaryn 在浏览器后端初始化失败时会自动调用该接口；普通导航错误仍通过 `BrowserView.Error` 事件报告。
+
+### 开发者工具 {#developer-tools}
+
+`EnableDeveloperTools` 在库中默认关闭，须在创建 `BrowserView` 时设置为 `true`，重新编译并运行后生效。仓库示例和应用模板已启用；已从旧模板生成的项目需要自行修改其 `Program.cs`。生产应用建议关闭此选项。
+
+- Windows：在 WebView 中按 `F12` 或 `Ctrl+Shift+I`；启用默认右键菜单时也可选择“检查”。
+- Linux：启用默认右键菜单后，可尝试在网页上右键选择“Inspect Element”（检查元素）。菜单内容取决于 WebKitGTK 和点击的位置；目前 Wivaryn 的 Linux 后端没有绑定打开开发者工具的快捷键。
+- macOS：启用开发者工具需要 macOS 13.3 或更高版本，否则创建窗口会失败。可在 Safari 设置的“高级”中启用开发者功能，然后从 Safari 的“开发”菜单选择应用的 WebView。
+
+TrayDemo 示例启用了默认右键菜单，其他仓库示例和应用模板默认设置 `EnableDefaultContextMenu = false`。若要使用右键菜单中的检查入口，请在 `BrowserOptions` 中将其设为 `true`；同时需启用 `EnableDeveloperTools` 并重新编译运行。
 
 `OpenExternalLinksInBrowser` 只影响用户点击的 HTTP/HTTPS 链接，不影响程序主动调用 `Navigate`。`LoadApplication` 加载的本地应用仍受其自身导航策略约束。
 

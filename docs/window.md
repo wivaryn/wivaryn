@@ -11,7 +11,8 @@ using var browser = new BrowserView(new BrowserOptions
 {
     Title = "我的应用",
     Width = 1200,
-    Height = 800
+    Height = 800,
+    EnableDefaultContextMenu = false
 });
 ```
 
@@ -29,7 +30,8 @@ using var browser = new BrowserView(new BrowserOptions
     Title = "居中窗口",
     Width = 1200,
     Height = 800,
-    CenterOnCursorScreen = true
+    CenterOnCursorScreen = true,
+    EnableDefaultContextMenu = false
 });
 ```
 
@@ -85,7 +87,8 @@ internal static class Program
             Width = 1200,
             Height = 800,
             UseCustomTitleBar = true,
-            CenterOnCursorScreen = true
+            CenterOnCursorScreen = true,
+            EnableDefaultContextMenu = false
         });
 
         browser.MessageReceived += (_, message) =>

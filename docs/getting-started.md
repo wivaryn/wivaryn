@@ -74,6 +74,8 @@ dotnet run --project .\samples\CustomWindow\CustomWindow.csproj
 
 `CustomWindow` 示例使用 Windows 专属能力。`Standalone`、`TrayDemo` 和模板项目是跨平台的，但各平台仍需要对应的 WebView/桌面运行时。运行 NativeAOT 项目时，首次构建可能需要本机平台的 C/C++ 编译工具链。
 
+仓库示例和模板默认启用开发者工具；在 macOS 上运行这些示例需要 macOS 13.3 或更高版本。各平台的打开方式和生产环境注意事项见[开发者工具](browser.md#developer-tools)。
+
 ## 4. 下一步
 
 - 想加载远程网页或直接提供 HTML：阅读[浏览器窗口与消息通信](browser.md)。
