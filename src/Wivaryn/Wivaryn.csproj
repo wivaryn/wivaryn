@@ -6,6 +6,7 @@
     <PackageId>Wivaryn</PackageId>
     <Description>NativeAOT-compatible system WebView hosting for console applications.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>templates/wivaryn/wwwroot/logo.png</PackageIcon>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Wivaryn.Tests" />
