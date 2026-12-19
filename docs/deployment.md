@@ -28,6 +28,12 @@ BrowserApplication.Run();
 
 TrayDemo 在 Windows 默认使用深色窗口和菜单，可从托盘的 Theme 子菜单切换 Light 和 Dark；关闭窗口后仍可切换托盘菜单。窗口主题会影响共用同一 WebView2 用户配置的其他 WebView。Windows 主题菜单在系统绘制后覆盖子菜单箭头，使其颜色与文字一致；系统菜单行为保持不变，但绘制效果可能因 Windows 版本和 DPI 而异。这些主题 API 仅支持 Windows；macOS 和 Linux 使用系统原生窗口和菜单。
 
+macOS 未指定 `TrayOptions.IconPath` 时，托盘使用创建时的程序图标（与 Dock 一致），保留原色；`tray.SetIcon(null)` 会重新读取当前程序图标。可通过 `BrowserOptions.MacIconPath` 或 `BrowserApplication.SetMacDockIcon` 在创建托盘前设置程序图标。自定义单色托盘图标仍可使用 `IsTemplateIcon` 自动适配深浅色菜单栏。
+
+macOS 菜单栏空间不足时，托盘图标可能被摄像头刘海遮住；系统的 `isVisible` 标志仍可能为真。对于普通窗口应用，`SetMenu` 会在左上方增加原生 `Tray` 菜单，同步托盘的子菜单、勾选状态和命令，避免图标被遮挡后无法操作或退出。关闭窗口后，可点击 Dock 中的应用图标切回应用，再使用 `Tray` 菜单；释放托盘时会移除此菜单。仅托盘应用（Accessory 模式）保持原有系统状态栏行为。
+
+
+
 更多菜单、勾选项和关闭窗口后留驻托盘的示例见 [TrayDemo](https://github.com/wivaryn-apps/wivaryn/blob/main/samples/TrayDemo/Program.cs)。
 
 ## 编译与发布
