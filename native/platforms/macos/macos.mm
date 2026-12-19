@@ -202,6 +202,37 @@ WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, in
 WB_EXPORT void* WB_CALL wb_handle(void* value) { return (__bridge void*)browser(value).view; }
 WB_EXPORT int WB_CALL wb_is_open(void* value) { return browser(value).open; }
 
+WB_EXPORT int WB_CALL wb_show_owned_message_box(void* value, const char* message, const char* title, int icon) {
+    @autoreleasepool {
+        auto& state = browser(value);
+        if (!state.open) return fail("The browser is closed.");
+        if (!state.window) return fail("An owned message box requires a standalone window.");
+        if (icon < 0 || icon > 2) return fail("Invalid message box icon.");
+        NSAlert* alert = [NSAlert new];
+        alert.messageText = [NSString stringWithUTF8String:title];
+        alert.informativeText = [NSString stringWithUTF8String:message];
+        alert.alertStyle = icon == 0 ? NSAlertStyleInformational
+            : icon == 1 ? NSAlertStyleWarning : NSAlertStyleCritical;
+        [alert addButtonWithTitle:@"OK"];
+        __block BOOL finished = NO;
+        [alert beginSheetModalForWindow:state.window completionHandler:^(NSModalResponse) {
+            finished = YES;
+        }];
+        while (!finished && state.open) {
+            NSEvent* event = [NSApp nextEventMatchingMask:NSEventMaskAny
+                untilDate:[NSDate dateWithTimeIntervalSinceNow:0.016]
+                inMode:NSDefaultRunLoopMode dequeue:YES];
+            if (event) [NSApp sendEvent:event];
+            [NSApp updateWindows];
+        }
+        if (!finished) {
+            [state.window endSheet:alert.window];
+            return fail("The owner window closed while the message box was open.");
+        }
+        return 1;
+    }
+}
+
 WB_EXPORT int WB_CALL wb_navigate(void* value, const char* content, int is_html) {
     @autoreleasepool {
         auto& state = browser(value);
