@@ -228,24 +228,6 @@ dotnet run --project ./samples/NativeMessageBoxDemo/NativeMessageBoxDemo.csproj
 dotnet run --project ./templates/wivaryn/WivarynTemplate.csproj
 ```
 
-`NativeMessageBoxDemo` 使用通用 `icon` 配置 Linux 窗口图标和 macOS Dock 图标，并用 `winIcon` 指定 Windows 所需的 `.ico` 文件；托盘菜单可显示窗体或退出程序，关闭窗口也会退出。Windows 托盘菜单默认使用浅色现代风格。Linux Wayland 程序坞图标还需要已安装且匹配应用 ID 的 `.desktop` 条目。在 macOS 中，先构建当前架构的原生桥接库，再用 CLI 自动打包带 Finder 图标的 `.app`：
-
-```bash
-case "$(uname -m)" in
-  arm64) rid=osx-arm64 ;;
-  x86_64) rid=osx-x64 ;;
-  *) echo "Unsupported architecture" >&2; exit 1 ;;
-esac
-cmake -S native -B "artifacts/build/$rid" -DCMAKE_BUILD_TYPE=Release \
-  "-DWB_OUTPUT_DIR=$PWD/artifacts/native/$rid"
-cmake --build "artifacts/build/$rid" --config Release
-dotnet wivaryn build ./samples/NativeMessageBoxDemo/NativeMessageBoxDemo.csproj \
-  -o ./output/NativeMessageBoxDemo/macos
-open ./output/NativeMessageBoxDemo/macos/NativeMessageBoxDemo.app
-```
-
-发布分发前仍需根据需要进行签名和公证。
-
 Windows 目标机必须有 Microsoft Edge WebView2 Runtime；若未安装，请从[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)下载并安装。Windows、macOS 和 Linux 均已经过运行验证。GitHub Actions 会构建 Windows x64、macOS x64/arm64 和 Linux x64/arm64 原生桥接库，并检查 NuGet 包中的平台资产；其中 macOS 使用 macOS 15 构建，Linux 使用 Ubuntu 24.04 构建。这些构建环境并非兼容系统版本的完整列表，分发前仍应在目标系统上验证。
 
 ## 基于 Wivaryn 的应用
