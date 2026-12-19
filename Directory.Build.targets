@@ -6,10 +6,28 @@
     <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('osx-'))">libwivaryn_native.dylib</BrowserNativeLibraryName>
     <BrowserNativeLibraryName Condition="$(BrowserNativeRid.StartsWith('linux-'))">libwivaryn_native.so</BrowserNativeLibraryName>
   </PropertyGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'WebView2Sdk' And '$(MSBuildProjectName)' != 'WivarynDemo' And '$(MSBuildProjectName)' != 'Wivaryn.Cli' And '$(MSBuildProjectName)' != 'Standalone' And '$(MSBuildProjectName)' != 'TrayDemo' And '$(MSBuildProjectName)' != 'CustomWindow'">
-    <None Include="$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\$(BrowserNativeLibraryName)" Condition="Exists('$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\$(BrowserNativeLibraryName)')" Link="%(Filename)%(Extension)"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'WivarynTemplate'">
+    <PackageReference Remove="Wivaryn" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src\Wivaryn\Wivaryn.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'WebView2Sdk' And '$(MSBuildProjectName)' != 'WivarynTemplate' And '$(MSBuildProjectName)' != 'Wivaryn.Cli' And '$(MSBuildProjectName)' != 'Standalone' And '$(MSBuildProjectName)' != 'TrayDemo' And '$(MSBuildProjectName)' != 'CustomWindow'">
+    <None Include="$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\$(BrowserNativeLibraryName)" Condition="Exists('$(MSBuildThisFileDirectory)artifacts\native\$(BrowserNativeRid)\$(BrowserNativeLibraryName)') Or ('$(MSBuildProjectName)' == 'NativeMessageBoxDemo' And $([MSBuild]::IsOSPlatform('Linux')))" Link="%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false">
+      <CopyToOutputDirectory Condition="'$(MSBuildProjectName)' == 'NativeMessageBoxDemo' And $([MSBuild]::IsOSPlatform('Linux'))">Always</CopyToOutputDirectory>
+      <CopyToPublishDirectory Condition="'$(MSBuildProjectName)' == 'NativeMessageBoxDemo' And $([MSBuild]::IsOSPlatform('Linux'))">Always</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+  <Target Name="BuildNativeMessageBoxDemoLinuxBridge" BeforeTargets="PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'NativeMessageBoxDemo' And '$(DesignTimeBuild)' != 'true' And $([MSBuild]::IsOSPlatform('Linux'))">
+    <Error Condition="'$(BrowserNativeRid)' != '$(NETCoreSdkRuntimeIdentifier)'"
+           Text="NativeMessageBoxDemo builds its Linux bridge for the current SDK architecture only." />
+    <PropertyGroup>
+      <_DemoNativeBuildDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'artifacts', 'build', '$(BrowserNativeRid)'))</_DemoNativeBuildDir>
+      <_DemoNativeOutputDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'artifacts', 'native', '$(BrowserNativeRid)'))</_DemoNativeOutputDir>
+    </PropertyGroup>
+    <Exec Command="cmake -S &quot;$(MSBuildThisFileDirectory)native&quot; -B &quot;$(_DemoNativeBuildDir)&quot; -DCMAKE_BUILD_TYPE=Release &quot;-DWB_OUTPUT_DIR=$(_DemoNativeOutputDir)&quot;" />
+    <Exec Command="cmake --build &quot;$(_DemoNativeBuildDir)&quot; --config Release" />
+  </Target>
   <Target Name="VerifyBrowserPackageAssets" BeforeTargets="GenerateNuspec"
           Condition="'$(MSBuildProjectName)' == 'Wivaryn'">
     <ItemGroup>
