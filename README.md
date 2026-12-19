@@ -185,6 +185,14 @@ using var browser = new BrowserView(new BrowserOptions
 
 ![TrayDemo 示例截图](https://raw.githubusercontent.com/wivaryn-apps/wivaryn/main/docs/images/TrayDemo.png)
 
+**NativeMessageBoxDemo**
+
+![Ubuntu 上的原生消息框](https://raw.githubusercontent.com/wivaryn-apps/wivaryn/main/docs/images/ubuntu-MessageBox.png)
+
+![Ubuntu 上的 NativeMessageBoxDemo 托盘图标](https://raw.githubusercontent.com/wivaryn-apps/wivaryn/main/docs/images/ubuntu-TrayIcon.png)
+
+![macOS 上的 NativeMessageBoxDemo 托盘图标](https://raw.githubusercontent.com/wivaryn-apps/wivaryn/main/docs/images/MacOS-TrayIcon.png)
+
 **CustomWindow**
 
 ![CustomWindow 示例截图](https://raw.githubusercontent.com/wivaryn-apps/wivaryn/main/docs/images/CustomWindow.png)
