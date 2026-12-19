@@ -35,14 +35,15 @@ public sealed unsafe partial class BrowserView
         }
     }
 
-    /// <summary>Whether this standalone window supports showing, hiding, activation and close notifications.</summary>
+    /// <summary>Whether this standalone window supports showing, hiding, activation and close notifications on the current platform.</summary>
     public bool SupportsWindowVisibility
     {
         get
         {
             VerifyAccess();
             return SupportsWindowManagement ||
-                (!_embedded && OperatingSystem.IsLinux() && (NativeMethods.Features() & 16) != 0);
+                (!_embedded && ((OperatingSystem.IsLinux() && (NativeMethods.Features() & 16) != 0) ||
+                    (OperatingSystem.IsMacOS() && (NativeMethods.Features() & 256) != 0)));
         }
     }
 
@@ -117,6 +118,8 @@ public sealed unsafe partial class BrowserView
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (path.Contains('\0')) throw new ArgumentException("The icon path cannot contain null characters.", nameof(path));
         VerifyWindowVisibility();
+        if (OperatingSystem.IsMacOS())
+            throw new PlatformNotSupportedException("Window icons are only supported on Windows and Linux.");
         if (OperatingSystem.IsLinux() && (NativeMethods.Features() & 32) == 0)
             throw new PlatformNotSupportedException("Linux window icons require an updated native bridge.");
         Check(NativeMethods.WindowSetIcon(_native, Path.GetFullPath(path)));
@@ -151,7 +154,7 @@ public sealed unsafe partial class BrowserView
         VerifyAccess();
         if (!SupportsWindowVisibility)
             throw new PlatformNotSupportedException(
-                "Window visibility requires a standalone Windows or Linux window and an updated native bridge.");
+                "Window visibility requires a supported standalone window and an updated native bridge.");
     }
 
     private void VerifyWindowSupport()
