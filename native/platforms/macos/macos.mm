@@ -25,6 +25,7 @@ struct Browser {
     bool alive = true;
     bool open = true;
     bool open_external_links = false;
+    bool notify_close = false;
     void* developer_tools_library = nullptr;
     DeveloperToolsShortcut developer_tools_shortcut = nullptr;
     id developer_tools_monitor = nil;
@@ -78,6 +79,13 @@ struct Browser {
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView*)webView {
     if (self.owner) self.owner->emit(8, "The WKWebView content process terminated.");
+}
+- (BOOL)windowShouldClose:(NSWindow*)sender {
+    if (self.owner && self.owner->notify_close) {
+        self.owner->emit(9);
+        return NO;
+    }
+    return YES;
 }
 - (void)windowWillClose:(NSNotification*)notification {
     if (self.owner) {
@@ -212,6 +220,33 @@ WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, in
 
 WB_EXPORT void* WB_CALL wb_handle(void* value) { return (__bridge void*)browser(value).view; }
 WB_EXPORT int WB_CALL wb_is_open(void* value) { return browser(value).open; }
+
+WB_EXPORT int WB_CALL wb_window_action(void* value, int action, int argument) {
+    @autoreleasepool {
+        auto& state = browser(value);
+        if (!state.open) return fail("The browser is closed.");
+        if (!state.window) return fail("Window visibility requires a standalone window.");
+        switch (action) {
+            case 1:
+                if (state.window.miniaturized) [state.window deminiaturize:nil];
+                [state.window orderFront:nil];
+                return 1;
+            case 2:
+                [state.window orderOut:nil];
+                return 1;
+            case 3:
+                [state.window makeKeyAndOrderFront:nil];
+                [NSApp activateIgnoringOtherApps:YES];
+                return 1;
+            case 10:
+                if (argument != 0 && argument != 1) return fail("Invalid close notification flag.");
+                state.notify_close = argument != 0;
+                return 1;
+            default:
+                return fail("This window action is not supported on macOS.");
+        }
+    }
+}
 
 WB_EXPORT int WB_CALL wb_show_owned_message_box(void* value, const char* message, const char* title, int icon) {
     @autoreleasepool {
