@@ -42,6 +42,24 @@ internal static class Program
             return 1;
         }
 
+        MacAppBundle? macAppBundle = null;
+        if (OperatingSystem.IsMacOS() && args[0] == "build" &&
+            !MacAppBundle.HasExplicitNonMacOSRuntime(args))
+        {
+            try
+            {
+                macAppBundle = MacAppBundle.Create(args, Environment.CurrentDirectory);
+                macAppBundle.UseTemporaryPublishDirectory(startInfo);
+            }
+            catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException or
+                                           System.Text.Json.JsonException or System.Xml.XmlException or
+                                           UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Could not prepare the macOS app bundle: {error.Message}");
+                return 1;
+            }
+        }
+
         bool enableDeveloperTools = args[0] == "build" && args.Skip(1).Any(IsDeveloperToolsOption);
         if (OperatingSystem.IsMacOS() && (args[0] == "dev" || enableDeveloperTools))
         {
@@ -61,12 +79,35 @@ internal static class Program
             using Process process = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("Failed to start dotnet.");
             process.WaitForExit();
-            return process.ExitCode;
+            if (process.ExitCode != 0)
+                return process.ExitCode;
+
+            if (macAppBundle is null)
+                return 0;
+
+            try
+            {
+                if (!OperatingSystem.IsMacOS())
+                    throw new InvalidOperationException("A macOS app bundle can only be created on macOS.");
+                macAppBundle.CreateBundle();
+                return 0;
+            }
+            catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException or
+                                           UnauthorizedAccessException or Win32Exception or FormatException or
+                                           OverflowException)
+            {
+                Console.Error.WriteLine($"Could not create the macOS app bundle: {error.Message}");
+                return 1;
+            }
         }
         catch (Win32Exception error)
         {
             Console.Error.WriteLine($"Could not start dotnet: {error.Message}");
             return 1;
+        }
+        finally
+        {
+            macAppBundle?.CleanupPublishDirectory();
         }
     }
 
