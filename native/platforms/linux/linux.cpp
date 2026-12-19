@@ -248,6 +248,23 @@ WB_EXPORT int WB_CALL wb_window_set_icon(void* value, const char* path) {
     return 1;
 }
 
+WB_EXPORT int WB_CALL wb_show_owned_message_box(void* value, const char* message, const char* title, int icon) {
+    auto& state = browser(value);
+    if (!state.open || !state.window) return fail("The browser is closed.");
+    if (state.embedded) return fail("An owned message box requires a standalone window.");
+    if (icon < 0 || icon > 2) return fail("Invalid message box icon.");
+    const GtkMessageType type = icon == 0 ? GTK_MESSAGE_INFO : icon == 1 ? GTK_MESSAGE_WARNING : GTK_MESSAGE_ERROR;
+    GtkWidget* dialog = gtk_message_dialog_new(GTK_WINDOW(state.window),
+        static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
+        type, GTK_BUTTONS_OK, "%s", message);
+    gtk_window_set_title(GTK_WINDOW(dialog), title);
+    g_object_ref_sink(dialog);
+    gtk_dialog_run(GTK_DIALOG(dialog));
+    gtk_widget_destroy(dialog);
+    g_object_unref(dialog);
+    return 1;
+}
+
 WB_EXPORT void* WB_CALL wb_handle(void* value) {
     auto& state = browser(value);
     if (!state.window) return nullptr;
