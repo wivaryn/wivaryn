@@ -92,6 +92,17 @@ using Owner = std::shared_ptr<Browser>;
 Browser& browser(void* value) { return **static_cast<Owner*>(value); }
 }
 
+WB_EXPORT int WB_CALL wb_macos_set_dock_icon(const char* path) {
+    @autoreleasepool {
+        if (![NSThread isMainThread]) return fail("The macOS Dock icon must be set on the main thread.");
+        NSImage* image = [[NSImage alloc] initWithContentsOfFile:[NSString stringWithUTF8String:path]];
+        if (!image) return fail("The macOS Dock icon image could not be decoded.");
+        [NSApplication sharedApplication];
+        [NSApp setApplicationIconImage:image];
+        return 1;
+    }
+}
+
 WB_EXPORT void* WB_CALL wb_create(void* parent, const char* title, int width, int height,
     int developer_tools, int default_context_menu, const char*, wb_callback callback, void* context) {
     @autoreleasepool {
