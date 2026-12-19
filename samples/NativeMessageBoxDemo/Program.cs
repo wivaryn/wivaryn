@@ -9,6 +9,27 @@ internal static class Program
         {
             BrowserOptions options = BrowserOptions.Load();
             using var browser = new BrowserView(options);
+            if (!browser.SupportsWindowVisibility)
+                throw new InvalidOperationException("显示窗体需要支持窗口显示的原生桥接库，请重新构建原生桥接库。");
+            using var tray = new TrayIcon(new TrayOptions
+            {
+                ToolTip = "Wivaryn 原生消息框示例",
+                IconPath = Path.Combine(AppContext.BaseDirectory,
+                    OperatingSystem.IsWindows() ? "app-icon.ico" : "app-icon.png"),
+                IsTemplateIcon = false
+            });
+            tray.Error += (_, error) => Console.Error.WriteLine(error);
+            if (OperatingSystem.IsWindows())
+                tray.SetMenuTheme(dark: false);
+            var show = new TrayMenuItem("显示窗体");
+            show.Click += (_, _) =>
+            {
+                browser.Show();
+                browser.Activate();
+            };
+            var quit = new TrayMenuItem("退出");
+            quit.Click += (_, _) => browser.Close();
+            tray.SetMenu([show, quit]);
             browser.MessageReceived += (_, message) =>
             {
                 if (message == "show-warning")
@@ -36,6 +57,7 @@ internal static class Program
                 <body>
                   <h1>原生消息框</h1>
                   <p>点击按钮，显示属于主窗口的系统警告框。</p>
+                  <p>可通过系统托盘菜单显示窗体或退出程序；关闭窗口也会退出。</p>
                   <button type="button" onclick="window.external.sendMessage('show-warning')">显示警告框</button>
                 </body>
                 </html>
