@@ -124,6 +124,7 @@ public sealed unsafe class TrayIcon : IDisposable
         Check(NativeMethods.TraySetMenuTheme(_native, dark ? 1 : 0));
     }
 
+    /// <summary>Sets the tray image. On macOS, null restores the current application icon in full color.</summary>
     public void SetIcon(string? iconPath, bool isTemplateIcon = true)
     {
         VerifyAccess();

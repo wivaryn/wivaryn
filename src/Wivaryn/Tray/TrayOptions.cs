@@ -4,10 +4,10 @@ public sealed class TrayOptions
 {
     public string ToolTip { get; init; } = "Wivaryn";
 
-    /// <summary>Absolute .ico path on Windows, image path on macOS, PNG path on Linux; null uses a system icon.</summary>
+    /// <summary>Absolute .ico path on Windows, image path on macOS, PNG path on Linux; null uses the application icon on macOS and a system icon on other platforms.</summary>
     public string? IconPath { get; init; }
 
-    /// <summary>Renders the macOS image as a template, adapting to light and dark menu bars.</summary>
+    /// <summary>Renders a custom macOS image as a template, adapting to light and dark menu bars. Ignored when IconPath is null.</summary>
     public bool IsTemplateIcon { get; init; } = true;
 
     internal static void ValidateToolTip(string toolTip)
