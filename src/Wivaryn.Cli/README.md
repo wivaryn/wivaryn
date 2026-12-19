@@ -11,7 +11,7 @@ dotnet wivaryn --version
 ```
 
 - `dev` runs `dotnet watch run`.
-- `build` produces a Release NativeAOT single-file application by running `dotnet publish`. The generated template defaults to the current SDK platform; pass `-r` to select a target RID or `-o` to choose the output directory.
+- `build` produces a Release NativeAOT single-file application by running `dotnet publish`. The generated template defaults to the current SDK platform; pass `-r` to select a target RID or `-o` to choose the output directory. On macOS, the CLI packages the publish output as `<output>/<project>.app` and creates its Finder icon from `macIcon` (or `icon`) in `wivaryn.json`; the default template includes an icon.
 - `--version` (or `-v`) displays the CLI and Wivaryn package versions.
 - Add `-devtools` to `build` to enable the WebView inspector in that Release output. On macOS, this embeds a helper that uses private WebKit APIs; do not submit that build to the Mac App Store.
 
