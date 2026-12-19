@@ -140,6 +140,19 @@ public sealed unsafe partial class BrowserView : IDisposable
         get { VerifyAccess(); return NativeMethods.Handle(_native); }
     }
 
+    internal void ShowMessageBox(string message, string title, NativeMessageBoxIcon icon)
+    {
+        VerifyAccess();
+        if (_embedded)
+            throw new InvalidOperationException("An owned message box requires a standalone browser window.");
+        if (NativeMethods.IsOpen(_native) == 0)
+            throw new InvalidOperationException("The browser is closed.");
+        if ((NativeMethods.Features() & 64) == 0)
+            throw new PlatformNotSupportedException(
+                "Owned message boxes require an updated native bridge. Rebuild or update the native bridge and ensure the application loads the new version.");
+        Check(NativeMethods.ShowOwnedMessageBox(_native, message, title, (int)icon));
+    }
+
     public bool IsOpen
     {
         get { VerifyAccess(); return NativeMethods.IsOpen(_native) != 0; }
