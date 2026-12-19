@@ -11,6 +11,7 @@ internal static class Program
             using var browser = new BrowserView(new BrowserOptions
             {
                 Title = "NativeAOT tray demo",
+                MacIconPath = Path.Combine(AppContext.BaseDirectory, "logo.png"),
                 EnableDeveloperTools = true,
                 EnableDefaultContextMenu = true
             });
@@ -31,9 +32,11 @@ internal static class Program
                   <p>Windows: press F12 or Ctrl+Shift+I, or right-click and select Inspect.</p>
                   <p>Linux: right-click and select Inspect Element if available.</p>
                   <p>macOS 13.3+: inspect this WebView from Safari's Develop menu.</p>
+                  <p>macOS: use the Tray menu at the top left if the menu bar icon is hidden behind the camera notch.
+                  After closing this window, select the app in the Dock to access the Tray menu.</p>
                   <p>On Windows, use the tray menu's Theme submenu to switch between Light and Dark.</p>
                   <p>Use the system tray icon to open the menu and interact with the application.</p>
-                  <p>Closing this window leaves the tray running. Select Quit in the tray menu to exit.</p>
+                  <p>Closing this window leaves the tray running. Select Quit in the tray menu (or the macOS Tray menu) to exit.</p>
                 </body></html>
                 """);
             using var tray = new TrayIcon(new TrayOptions { ToolTip = "Independent NativeAOT tray" });
