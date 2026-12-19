@@ -7,7 +7,7 @@ WB_EXPORT const char* WB_CALL wb_last_error() { return wb_error.c_str(); }
 #if defined(__linux__)
 WB_EXPORT int WB_CALL wb_features() { return 16 | 32 | 64; }
 #else
-WB_EXPORT int WB_CALL wb_features() { return 64 | 128; }
+WB_EXPORT int WB_CALL wb_features() { return 64 | 128 | 256; }
 #endif
 WB_EXPORT int WB_CALL wb_app_configure(void*, const char*, const char*) {
     return fail("Local applications are not implemented on this platform.");
