@@ -19,20 +19,20 @@
     <None Include="..\..\artifacts\native\**\wivaryn_native.dll;..\..\artifacts\native\**\libwivaryn_native.so;..\..\artifacts\native\**\libwivaryn_native.dylib" Pack="true"
           PackagePath="runtimes\%(RecursiveDir)native\%(Filename)%(Extension)" Visible="false" />
     <None Include="buildTransitive\Wivaryn.targets" Pack="true" PackagePath="buildTransitive\" />
-    <None Include="..\..\templates\wivaryn\**\*" Exclude="..\..\templates\wivaryn\WivarynDemo.csproj;..\..\templates\wivaryn\obj\**;..\..\templates\wivaryn\bin\**" Pack="true"
+    <None Include="..\..\templates\wivaryn\**\*" Exclude="..\..\templates\wivaryn\WivarynTemplate.csproj;..\..\templates\wivaryn\obj\**;..\..\templates\wivaryn\bin\**" Pack="true"
           PackagePath="templates\wivaryn\%(RecursiveDir)%(Filename)%(Extension)" />
-    <None Include="$(BaseIntermediateOutputPath)wivaryn-template\WivarynDemo.csproj" Pack="true"
+    <None Include="$(BaseIntermediateOutputPath)wivaryn-template\WivarynTemplate.csproj" Pack="true"
           PackagePath="templates\wivaryn\" Visible="false" />
   </ItemGroup>
   <Target Name="PrepareWivarynTemplate" BeforeTargets="_GetPackageFiles">
-    <ReadLinesFromFile File="..\..\templates\wivaryn\WivarynDemo.csproj">
+    <ReadLinesFromFile File="..\..\templates\wivaryn\WivarynTemplate.csproj">
       <Output TaskParameter="Lines" ItemName="_WivarynTemplateLines" />
     </ReadLinesFromFile>
     <ItemGroup>
       <_WivarynVersionedTemplate Include="@(_WivarynTemplateLines->Replace('__WIVARYN_PACKAGE_VERSION__', '$(PackageVersion)'))" />
     </ItemGroup>
     <MakeDir Directories="$(BaseIntermediateOutputPath)wivaryn-template" />
-    <WriteLinesToFile File="$(BaseIntermediateOutputPath)wivaryn-template\WivarynDemo.csproj"
+    <WriteLinesToFile File="$(BaseIntermediateOutputPath)wivaryn-template\WivarynTemplate.csproj"
                       Lines="@(_WivarynVersionedTemplate)" Overwrite="true" />
   </Target>
 </Project>
