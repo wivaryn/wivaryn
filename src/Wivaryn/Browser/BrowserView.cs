@@ -60,10 +60,6 @@ public sealed unsafe partial class BrowserView : IDisposable
             throw new ArgumentException("A custom title bar requires a standalone window.", nameof(options));
         if (options.UseCustomTitleBar && !OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("Custom title bars currently require Windows.");
-        if (options.CenterOnCursorScreen && embedded)
-            throw new ArgumentException("Startup centering requires a standalone window.", nameof(options));
-        if (options.CenterOnCursorScreen && !OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("Startup centering currently requires Windows.");
         if (options.LinuxApplicationId is not null && (embedded || !OperatingSystem.IsLinux()))
             throw new PlatformNotSupportedException("A Linux application ID requires a standalone Linux window.");
         if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
@@ -86,7 +82,8 @@ public sealed unsafe partial class BrowserView : IDisposable
             NativeMessageBox.ShowStartupFailure(exception.Message);
             throw;
         }
-        if (options.CenterOnCursorScreen && (NativeMethods.Features() & 4) == 0)
+        bool centerOnCursorScreen = OperatingSystem.IsWindows() && !embedded;
+        if (centerOnCursorScreen && (NativeMethods.Features() & 4) == 0)
             throw new PlatformNotSupportedException("Startup centering requires an updated native bridge. Rebuild the native library.");
         if (options.LinuxApplicationId is not null && (NativeMethods.Features() & 32) == 0)
             throw new PlatformNotSupportedException("Linux desktop integration requires an updated native bridge. Rebuild the native library.");
@@ -97,7 +94,7 @@ public sealed unsafe partial class BrowserView : IDisposable
                 ? NativeMethods.CreateLinuxDesktop(options.LinuxApplicationId, options.Title, options.Width, options.Height,
                     enableDeveloperTools ? 1 : 0, options.EnableDefaultContextMenu ? 1 : 0,
                     options.UserDataDirectory, &OnNativeEvent, GCHandle.ToIntPtr(_context))
-                : options.CenterOnCursorScreen
+                : centerOnCursorScreen
                 ? NativeMethods.CreateCentered(parent, options.Title, options.Width, options.Height,
                     enableDeveloperTools ? 1 : 0, options.EnableDefaultContextMenu ? 1 : 0,
                     options.UserDataDirectory, &OnNativeEvent, GCHandle.ToIntPtr(_context))
@@ -111,6 +108,24 @@ public sealed unsafe partial class BrowserView : IDisposable
             {
                 VerifyWindowSupport();
                 Check(NativeMethods.WindowSetChrome(_native, 1));
+            }
+            string? iconPath = OperatingSystem.IsWindows()
+                ? options.WindowsIconPath ?? options.IconPath
+                : OperatingSystem.IsLinux()
+                    ? options.LinuxIconPath ?? options.IconPath
+                    : options.MacIconPath ?? options.IconPath;
+            if (iconPath is not null)
+            {
+                if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+                {
+                    if (_embedded)
+                        throw new ArgumentException("An embedded WebView cannot set a standalone window icon.", nameof(options));
+                    SetWindowIcon(iconPath);
+                }
+                else if (OperatingSystem.IsMacOS())
+                {
+                    BrowserApplication.SetMacDockIcon(iconPath);
+                }
             }
         }
         catch (Exception exception)

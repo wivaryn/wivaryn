@@ -3,6 +3,25 @@ namespace Wivaryn;
 /// <summary>Coordinates browser and tray events on the calling UI thread.</summary>
 public static class BrowserApplication
 {
+    /// <summary>Sets the process-wide macOS Dock icon from an image file on the main thread.
+    /// The Finder icon must be configured separately in the application bundle.</summary>
+    public static void SetMacDockIcon(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (path.Contains('\0'))
+            throw new ArgumentException("The icon path cannot contain null characters.", nameof(path));
+        if (!OperatingSystem.IsMacOS())
+            throw new PlatformNotSupportedException("The Dock icon is only available on macOS.");
+        string fullPath = Path.GetFullPath(path);
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException("The Dock icon file does not exist.", fullPath);
+        NativeMethods.EnsureInitialized();
+        if ((NativeMethods.Features() & 128) == 0)
+            throw new PlatformNotSupportedException("The macOS Dock icon requires an updated native bridge.");
+        if (NativeMethods.SetMacDockIcon(fullPath) == 0)
+            throw NativeMethods.Error();
+    }
+
     /// <summary>Runs until all standalone windows close and all trays are disposed, or Exit is called.</summary>
     public static void Run(CancellationToken cancellationToken = default) =>
         BrowserRuntime.Current.Run(null, cancellationToken);

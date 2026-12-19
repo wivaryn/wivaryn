@@ -6,11 +6,11 @@ internal static class Program
     private static int Main(string[] args)
     {
         var assembly = typeof(Program).Assembly;
-        using var htmlStream = assembly.GetManifestResourceStream("WivarynDemo.IndexHtml")
+        using var htmlStream = assembly.GetManifestResourceStream("WivarynTemplate.IndexHtml")
             ?? throw new InvalidOperationException("The embedded wwwroot/index.html is missing.");
         using var reader = new StreamReader(htmlStream);
         string html = reader.ReadToEnd();
-        using var logoStream = assembly.GetManifestResourceStream("WivarynDemo.Logo")
+        using var logoStream = assembly.GetManifestResourceStream("WivarynTemplate.Logo")
             ?? throw new InvalidOperationException("The embedded wwwroot/logo.png is missing.");
         using var logoBytes = new MemoryStream();
         logoStream.CopyTo(logoBytes);
@@ -22,17 +22,13 @@ internal static class Program
         File.WriteAllText(pagePath, html, new System.Text.UTF8Encoding(false));
         try
         {
-            using var browser = new BrowserView(new BrowserOptions
-            {
-                Title = "Wivaryn",
+            BrowserOptions options = BrowserOptions.Load();
 //-:cnd:noEmit
 #if DEBUG
-                EnableDeveloperTools = true,
+            options.EnableDeveloperTools = true;
 #endif
 //+:cnd:noEmit
-                EnableDefaultContextMenu = true,
-                OpenExternalLinksInBrowser = true
-            });
+            using var browser = new BrowserView(options);
             using var timeout = new CancellationTokenSource();
             bool smoke = args.Contains("--smoke-test");
             bool passed = false;
