@@ -36,6 +36,7 @@ WB_EXPORT void WB_CALL wb_destroy(void* browser);
 // Feature bit 32: Linux application identity and window icons.
 // Feature bit 64: message boxes owned by a standalone browser window.
 // Feature bit 128: process-wide macOS Dock icon.
+// Feature bit 256: macOS standalone window show/hide/activate and close notifications.
 WB_EXPORT int WB_CALL wb_features();
 // icon: 0 information, 1 warning, 2 error. Blocks until dismissed.
 WB_EXPORT int WB_CALL wb_show_owned_message_box(void* browser, const char* message, const char* title, int icon);
@@ -52,11 +53,11 @@ WB_EXPORT int WB_CALL wb_window_state(void* browser);
 // background_rgb is opaque 0xRRGGBB; dark/follow_system are 0/1. Color scheme is profile-wide.
 WB_EXPORT int WB_CALL wb_window_set_theme(void* browser, int dark, unsigned int background_rgb, int follow_system);
 #endif
-#if defined(_WIN32) || defined(__linux__)
 // Actions: 1 show, 2 hide, 3 activate, 10 close notifications (argument=0/1).
 // Windows also supports: 4 minimize, 5 maximize, 6 restore, 7 drag,
 // 8 resize (argument=HTLEFT..HTBOTTOMRIGHT), 9 system menu, 11 center on cursor screen.
 WB_EXPORT int WB_CALL wb_window_action(void* browser, int action, int argument);
+#if defined(_WIN32) || defined(__linux__)
 WB_EXPORT int WB_CALL wb_window_set_icon(void* browser, const char* path);
 #endif
 #if defined(__linux__)
