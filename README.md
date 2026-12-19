@@ -159,7 +159,7 @@ using var browser = new BrowserView(new BrowserOptions
 | [OnlineDocs](https://github.com/wivaryn-apps/wivaryn/blob/main/samples/OnlineDocs/Program.cs) | 在原生窗口中加载在线 Wivaryn 使用文档 |
 | [Standalone](https://github.com/wivaryn-apps/wivaryn/blob/main/samples/Standalone/Program.cs) | Web 页面、音视频及 C# / JavaScript 消息通信 |
 | [TrayDemo](https://github.com/wivaryn-apps/wivaryn/blob/main/samples/TrayDemo/Program.cs) | Web 窗口、系统托盘、菜单和事件（关闭窗口后可从托盘菜单退出） |
-| [NativeMessageBoxDemo](https://github.com/wivaryn-apps/wivaryn/blob/main/samples/NativeMessageBoxDemo/Program.cs) | 原生警告框和 Wivaryn 应用图标 |
+| [NativeMessageBoxDemo](https://github.com/wivaryn-apps/wivaryn/blob/main/samples/NativeMessageBoxDemo/Program.cs) | 原生警告框、应用图标和系统托盘 |
 | [WivarynTemplate](https://github.com/wivaryn-apps/wivaryn/blob/main/templates/wivaryn/WivarynTemplate.csproj) | 模板项目，展示嵌入的网页和 Logo |
 | [CustomWindow](https://github.com/wivaryn-apps/wivaryn/blob/main/samples/CustomWindow/Program.cs) | 自定义标题栏、窗口控制及桌面客户端界面（Windows，仅界面演示） |
 
@@ -220,7 +220,7 @@ dotnet run --project ./samples/NativeMessageBoxDemo/NativeMessageBoxDemo.csproj
 dotnet run --project ./templates/wivaryn/WivarynTemplate.csproj
 ```
 
-`NativeMessageBoxDemo` 使用通用 `icon` 配置 Linux 窗口图标和 macOS Dock 图标，并用 `winIcon` 指定 Windows 所需的 `.ico` 文件；Linux Wayland 程序坞图标还需要已安装且匹配应用 ID 的 `.desktop` 条目。在 macOS 中，先构建当前架构的原生桥接库，再用 CLI 自动打包带 Finder 图标的 `.app`：
+`NativeMessageBoxDemo` 使用通用 `icon` 配置 Linux 窗口图标和 macOS Dock 图标，并用 `winIcon` 指定 Windows 所需的 `.ico` 文件；托盘菜单可显示窗体或退出程序，关闭窗口也会退出。Windows 托盘菜单默认使用浅色现代风格。Linux Wayland 程序坞图标还需要已安装且匹配应用 ID 的 `.desktop` 条目。在 macOS 中，先构建当前架构的原生桥接库，再用 CLI 自动打包带 Finder 图标的 `.app`：
 
 ```bash
 case "$(uname -m)" in
