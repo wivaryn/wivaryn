@@ -34,7 +34,14 @@ WB_EXPORT void WB_CALL wb_destroy(void* browser);
 // Feature bit 8: Windows native frame, WebView background and profile color scheme.
 // Feature bit 16: Linux standalone window show/hide/activate and close notifications.
 // Feature bit 32: Linux application identity and window icons.
+// Feature bit 64: message boxes owned by a standalone browser window.
+// Feature bit 128: process-wide macOS Dock icon.
 WB_EXPORT int WB_CALL wb_features();
+// icon: 0 information, 1 warning, 2 error. Blocks until dismissed.
+WB_EXPORT int WB_CALL wb_show_owned_message_box(void* browser, const char* message, const char* title, int icon);
+#if defined(__APPLE__)
+WB_EXPORT int WB_CALL wb_macos_set_dock_icon(const char* path);
+#endif
 #if defined(_WIN32)
 WB_EXPORT void* WB_CALL wb_create_centered(void* parent, const char* title, int width, int height,
     int developer_tools, int default_context_menu, const char* user_data,
