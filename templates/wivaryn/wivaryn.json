@@ -1,0 +1,11 @@
+{
+  "title": "Wivaryn",
+  "width": 1024,
+  "height": 768,
+  "enableDeveloperTools": false,
+  "enableDefaultContextMenu": true,
+  "openExternalLinksInBrowser": true,
+  "useCustomTitleBar": false,
+  "icon": "app-icon.png",
+  "winIcon": "app-icon.ico"
+}
