@@ -526,7 +526,18 @@ WB_EXPORT int WB_CALL wb_set_open_external_links(void* value, int enabled) {
     return 1;
 }
 
-WB_EXPORT int WB_CALL wb_features() { return 15; }
+WB_EXPORT int WB_CALL wb_features() { return 15 | 64; }
+
+WB_EXPORT int WB_CALL wb_show_owned_message_box(void* value, const char* message, const char* title, int icon) {
+    auto& state = browser(value);
+    if (!state.window) return fail("The browser is closed.");
+    if (state.embedded) return fail("An owned message box requires a standalone window.");
+    if (icon < 0 || icon > 2) return fail("Invalid message box icon.");
+    const UINT type = icon == 0 ? MB_ICONINFORMATION : icon == 1 ? MB_ICONWARNING : MB_ICONERROR;
+    if (MessageBoxW(state.window, wide(message).c_str(), wide(title).c_str(), MB_OK | type) == 0)
+        return fail("Could not display the owned message box.");
+    return 1;
+}
 
 WB_EXPORT int WB_CALL wb_window_set_theme(void* value, int dark, unsigned int background_rgb, int follow_system) {
     auto& state = browser(value);
