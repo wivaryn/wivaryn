@@ -167,7 +167,7 @@ jobs:
           grep -Fq '<projectUrl>https://wivaryn-apps.github.io/wivaryn/</projectUrl>' <<< "$cli_nuspec"
           grep -Fq 'https://github.com/wivaryn-apps/wivaryn' <<< "$cli_nuspec"
 
-      - name: Verify latest project-local CLI installation
+      - name: Verify generated project and latest project-local CLI installation
         shell: bash
         env:
           DOTNET_CLI_HOME: ${{ runner.temp }}/wivaryn-cli-home
@@ -193,6 +193,10 @@ jobs:
           python3 -c 'import json, os; m = json.load(open(".config/dotnet-tools.json")); assert m["tools"]["wivaryn.cli"]["version"] == os.environ["WIVARYN_TEST_CLI_VERSION"], m'
           dotnet tool restore --configfile "$work/NuGet.Config"
           dotnet wivaryn --help
+          dotnet restore -p:PublishAot=false \
+            --source "$GITHUB_WORKSPACE/artifacts/packages" \
+            --source https://api.nuget.org/v3/index.json
+          dotnet build --no-restore -p:PublishAot=false
 
       - uses: actions/upload-artifact@v4
         with:
