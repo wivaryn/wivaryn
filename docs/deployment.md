@@ -32,6 +32,10 @@ macOS 未指定 `TrayOptions.IconPath` 时，托盘使用创建时的程序图�
 
 macOS 菜单栏空间不足时，托盘图标可能被摄像头刘海遮住；系统的 `isVisible` 标志仍可能为真。对于普通窗口应用，`SetMenu` 会在左上方增加原生 `Tray` 菜单，同步托盘的子菜单、勾选状态和命令，避免图标被遮挡后无法操作或退出。关闭窗口后，可点击 Dock 中的应用图标切回应用，再使用 `Tray` 菜单；释放托盘时会移除此菜单。仅托盘应用（Accessory 模式）保持原有系统状态栏行为。
 
+![macOS 上的 NativeMessageBoxDemo 托盘图标](images/MacOS-TrayIcon.png)
+
+![Ubuntu 上的 NativeMessageBoxDemo 托盘图标](images/ubuntu-TrayIcon.png)
+
 
 
 更多菜单、勾选项和关闭窗口后留驻托盘的示例见 [TrayDemo](https://github.com/wivaryn-apps/wivaryn/blob/main/samples/TrayDemo/Program.cs)。
